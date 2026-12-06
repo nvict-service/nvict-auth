@@ -1,0 +1,723 @@
+package nl.nvict.auth.desktop
+
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import nl.nvict.auth.core.Backup
+import nl.nvict.auth.core.Entry
+import nl.nvict.auth.core.HttpTransport
+import nl.nvict.auth.core.OtpAuth
+import nl.nvict.auth.core.SyncClient
+import nl.nvict.auth.core.SyncException
+import nl.nvict.auth.core.SyncKeys
+import nl.nvict.auth.core.SyncSettings
+import nl.nvict.auth.core.TRASH_DAYS
+import nl.nvict.auth.core.Vault
+import nl.nvict.auth.core.VaultFile
+import nl.nvict.auth.core.WrongCodeException
+import java.awt.image.BufferedImage
+import java.io.File
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
+import java.util.concurrent.Executors
+
+/**
+ * Alles wat het programma doet met de kluis: openen (code of Windows Hello), wijzigen, back-up, synchroniseren
+ * met de NAS. Zelfde regels als de Android-app; de kluis zelf komt uit `:core`.
+ */
+class AuthModel(dir: File) {
+
+    enum class Stage { LOADING, SETUP, LOCKED, OPEN }
+
+    /** Stand van het synchroniseren met de NAS. */
+    data class SyncUi(
+        val configured: Boolean = false,
+        val url: String = "",
+        val code: String = "",
+        val busy: Boolean = false,
+        val status: String = "",
+        /** De laatste poging gaf een fout die aandacht vraagt (dus niet: even niet thuis). */
+        val problem: Boolean = false
+    )
+
+    /** Klant waarvan de codes getoond worden (geopend vanuit IDP lite). */
+    data class ClientFilter(val id: String, val name: String)
+
+    data class UiState(
+        val stage: Stage = Stage.LOADING,
+        val vault: Vault = Vault(),
+        val helloEnabled: Boolean = false,
+        /** Windows Hello staat ingesteld op deze pc (null = nog niet bekend). */
+        val helloAvailable: Boolean? = null,
+        val busy: Boolean = false,
+        /** Fout op het slot- of instelscherm. */
+        val error: String? = null,
+        /** Korte melding onderin. */
+        val message: String? = null,
+        /** Gescande of geplakte code die nog aangevuld en opgeslagen moet worden. */
+        val draft: Entry? = null,
+        /** Inhoud van een gekozen back-upbestand, wacht op het wachtwoord. */
+        val backupToRestore: String? = null,
+        /** Minuten zonder muis of toetsenbord waarna het programma vergrendelt (0 = niet). */
+        val lockMinutes: Int = 5,
+        val lockOnMinimize: Boolean = true,
+        /** Venster niet tonen in schermafbeeldingen en gedeelde schermen. */
+        val hideFromCapture: Boolean = true,
+        /** Seconden waarna een gekopieerde code van het klembord gaat (0 = niet). */
+        val clipSeconds: Int = 30,
+        val sync: SyncUi = SyncUi(),
+        val sortCustom: Boolean = false,
+        /** Id's van de codes die in het laatste back-upbestand zaten; null = nog nooit een back-up gemaakt. */
+        val backedUp: Set<String>? = null,
+        /** Klok van de NAS min die van deze pc, in seconden (0 = gelijk of onbekend). */
+        val clockOffset: Long = 0,
+        /** Kluis wissen na zoveel foute codes achter elkaar (0 = uit). */
+        val wipeAfter: Int = 0,
+        val failedCodes: Int = 0,
+        val clientFilter: ClientFilter? = null
+    ) {
+        val notBackedUp: Int get() = vault.visible.count { backedUp == null || it.id !in backedUp }
+    }
+
+    private val prefs = Prefs(File(dir, "settings.properties"))
+    private val file = File(dir, "vault.json")
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
+    /** Alles wat het kluisbestand wijzigt loopt één voor één, in volgorde, over deze thread. */
+    private val writerExecutor = Executors.newSingleThreadExecutor { r -> Thread(r, "kluis").apply { isDaemon = true } }
+    private val writer = writerExecutor.asCoroutineDispatcher()
+
+    @Volatile
+    private var vaultFile: VaultFile? = null
+
+    /** Kluissleutel; alleen in het geheugen en alleen zolang het programma open staat. */
+    private var key: ByteArray? = null
+
+    private var syncSettings: SyncSettings? = null
+    private var syncRunning = false
+    private var syncAgain = false
+    private var syncTimer: Job? = null
+    private var syncSoon: Job? = null
+
+    private val _state = MutableStateFlow(
+        UiState(
+            lockMinutes = prefs.int(PREF_LOCK_MINUTES, 5),
+            lockOnMinimize = prefs.bool(PREF_LOCK_MINIMIZE, true),
+            hideFromCapture = prefs.bool(PREF_HIDE_CAPTURE, true),
+            clipSeconds = prefs.int(PREF_CLIP_SECONDS, 30),
+            sortCustom = prefs.bool(PREF_SORT_CUSTOM, false),
+            backedUp = prefs.string(PREF_BACKED_UP)?.split(',')?.filter { it.isNotEmpty() }?.toSet(),
+            wipeAfter = prefs.int(PREF_WIPE_AFTER, 0),
+            failedCodes = prefs.int(PREF_FAILED_CODES, 0)
+        )
+    )
+    val state: StateFlow<UiState> = _state.asStateFlow()
+
+    init {
+        scope.launch {
+            val loaded = withContext(writer) {
+                try {
+                    if (file.exists()) VaultFile.fromJson(file.readText()) else null
+                } catch (e: Exception) {
+                    _state.update { it.copy(error = e.message ?: "Het kluisbestand is onleesbaar.") }
+                    null
+                }
+            }
+            vaultFile = loaded
+            _state.update {
+                when {
+                    loaded != null -> it.copy(stage = Stage.LOCKED, helloEnabled = loaded.hasBio)
+                    // Bestand bestaat maar is onleesbaar: niet stil overschrijven met een lege kluis
+                    file.exists() -> it.copy(stage = Stage.LOCKED)
+                    else -> it.copy(stage = Stage.SETUP)
+                }
+            }
+        }
+        scope.launch {
+            val available = withContext(Dispatchers.IO) { Hello.available() }
+            _state.update { it.copy(helloAvailable = available) }
+        }
+    }
+
+    private fun now(): Long = System.currentTimeMillis()
+
+    private fun writeToDisk(f: VaultFile) {
+        val tmp = File(file.parentFile, file.name + ".tmp")
+        tmp.writeText(f.toJson())
+        try {
+            java.nio.file.Files.move(
+                tmp.toPath(), file.toPath(),
+                java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE
+            )
+        } catch (e: Exception) {
+            file.writeText(f.toJson())
+            tmp.delete()
+        }
+    }
+
+    /** Wijzigt het kluisbestand op de schrijfthread en bewaart het. */
+    private fun updateFile(change: (VaultFile) -> VaultFile) {
+        scope.launch(writer) {
+            val current = vaultFile ?: return@launch
+            try {
+                val next = change(current)
+                writeToDisk(next)
+                vaultFile = next
+            } catch (e: Exception) {
+                _state.update { it.copy(message = "Opslaan mislukt: ${e.message}") }
+            }
+        }
+    }
+
+    // ---- Instellen, openen, vergrendelen ----
+
+    fun setup(code: String, withHello: Boolean) {
+        if (_state.value.busy) return
+        _state.update { it.copy(busy = true, error = null) }
+        scope.launch {
+            try {
+                val (created, newKey) = withContext(Dispatchers.Default) { VaultFile.create(code.toCharArray()) }
+                withContext(writer) { writeToDisk(created) }
+                vaultFile = created
+                key = newKey
+                _state.update { it.copy(stage = Stage.OPEN, vault = Vault(), busy = false, helloEnabled = false) }
+                if (withHello) enableHello()
+            } catch (e: Exception) {
+                _state.update { it.copy(busy = false, error = "Kluis aanmaken mislukt: ${e.message}") }
+            }
+        }
+    }
+
+    fun unlockWithCode(code: String) {
+        val f = vaultFile ?: return
+        if (_state.value.busy) return
+        _state.update { it.copy(busy = true, error = null) }
+        scope.launch {
+            try {
+                val (k, vault) = withContext(Dispatchers.Default) {
+                    val k = f.unlock(code.toCharArray())
+                    k to f.read(k)
+                }
+                opened(k, vault)
+            } catch (e: WrongCodeException) {
+                wrongCode()
+            } catch (e: Exception) {
+                _state.update { it.copy(busy = false, error = e.message ?: "Openen mislukt.") }
+            }
+        }
+    }
+
+    /** Foute code: tellen, en de kluis wissen als dat is ingesteld en de grens bereikt is. */
+    private fun wrongCode() {
+        val failed = _state.value.failedCodes + 1
+        val limit = _state.value.wipeAfter
+        prefs.put(PREF_FAILED_CODES, failed)
+        if (limit > 0 && failed >= limit) {
+            wipe()
+            return
+        }
+        val left = if (limit > 0) limit - failed else 0
+        _state.update {
+            it.copy(
+                busy = false,
+                failedCodes = failed,
+                error = when {
+                    left == 1 -> "De code klopt niet. Nog 1 poging, daarna wordt de kluis op deze pc gewist."
+                    left in 2..5 -> "De code klopt niet. Nog $left pogingen, daarna wordt de kluis op deze pc gewist."
+                    else -> "De code klopt niet."
+                }
+            )
+        }
+    }
+
+    /** Kluis van deze pc weg (na te veel foute codes). Wat op de NAS en in back-ups staat blijft bestaan. */
+    private fun wipe() {
+        vaultFile = null
+        key = null
+        syncSettings = null
+        scope.launch(writer) {
+            file.delete()
+            File(file.parentFile, file.name + ".tmp").delete()
+        }
+        prefs.put(PREF_FAILED_CODES, null)
+        prefs.put(PREF_WIPE_AFTER, null)
+        prefs.put(PREF_BACKED_UP, null)
+        _state.update {
+            UiState(
+                stage = Stage.SETUP,
+                error = "De kluis op deze pc is gewist na te veel foute codes.",
+                helloAvailable = it.helloAvailable, lockMinutes = it.lockMinutes, lockOnMinimize = it.lockOnMinimize,
+                hideFromCapture = it.hideFromCapture, clipSeconds = it.clipSeconds, sortCustom = it.sortCustom
+            )
+        }
+    }
+
+    private fun opened(k: ByteArray, opened: Vault) {
+        key = k
+        val sync = vaultFile?.syncSettings(k)
+        syncSettings = sync
+        // Wat langer dan 30 dagen in de prullenbak zit gaat nu definitief weg
+        val vault = opened.purge(now())
+        if (!vault.sameContent(opened)) updateFile { it.write(k, vault) }
+        prefs.put(PREF_FAILED_CODES, null)
+        _state.update {
+            it.copy(
+                stage = Stage.OPEN, vault = vault, busy = false, error = null, failedCodes = 0, clockOffset = 0,
+                sync = if (sync != null) SyncUi(configured = true, url = sync.url, code = sync.code) else SyncUi()
+            )
+        }
+        startSyncTimer()
+    }
+
+    /** Openen met Windows Hello. Annuleren is geen fout; een vervallen sleutel zet Windows Hello uit. */
+    fun unlockWithHello() {
+        val f = vaultFile ?: return
+        val challenge = f.bioIv ?: return
+        val wrapped = f.byBio ?: return
+        if (_state.value.busy) return
+        _state.update { it.copy(busy = true, error = null) }
+        scope.launch {
+            try {
+                val (k, vault) = withContext(Dispatchers.IO) {
+                    val k = Hello.unwrap(challenge, wrapped)
+                    k to f.read(k)
+                }
+                opened(k, vault)
+            } catch (e: Hello.HelloException) {
+                if (e.gone) {
+                    updateFile { it.withoutBio() }
+                    _state.update {
+                        it.copy(busy = false, helloEnabled = false, error = "${e.message} Open met je code en zet Windows Hello opnieuw aan.")
+                    }
+                } else {
+                    _state.update { it.copy(busy = false, error = if (e.cancelled) null else e.message) }
+                }
+            } catch (e: Exception) {
+                _state.update { it.copy(busy = false, error = e.message ?: "Openen met Windows Hello is mislukt.") }
+            }
+        }
+    }
+
+    fun enableHello() {
+        val k = key ?: return
+        if (_state.value.busy) return
+        _state.update { it.copy(busy = true) }
+        scope.launch {
+            try {
+                val (challenge, wrapped) = withContext(Dispatchers.IO) { Hello.wrap(k) }
+                if (key !== k) return@launch
+                updateFile { it.withBio(challenge, wrapped) }
+                _state.update { it.copy(busy = false, helloEnabled = true, message = "Windows Hello staat aan") }
+            } catch (e: Hello.HelloException) {
+                _state.update { it.copy(busy = false, message = if (e.cancelled) "Windows Hello is niet aangezet" else e.message) }
+            } catch (e: Throwable) {
+                _state.update { it.copy(busy = false, message = "Windows Hello aanzetten is mislukt: ${e.message}") }
+            }
+        }
+    }
+
+    fun disableHello() {
+        updateFile { it.withoutBio() }
+        _state.update { it.copy(helloEnabled = false, message = "Windows Hello staat uit") }
+    }
+
+    fun lock() {
+        if (_state.value.stage != Stage.OPEN) return
+        val old = key
+        key = null
+        syncSettings = null
+        syncTimer?.cancel()
+        syncSoon?.cancel()
+        _state.update {
+            it.copy(
+                stage = Stage.LOCKED, vault = Vault(), draft = null, backupToRestore = null, error = null, busy = false,
+                sync = SyncUi(), clientFilter = it.clientFilter
+            )
+        }
+        // Pas wissen als alles wat nog bewaard moest worden bewaard is
+        if (old != null) scope.launch(writer) { old.fill(0) }
+    }
+
+    fun changeCode(oldCode: String, newCode: String) {
+        val f = vaultFile ?: return
+        val k = key ?: return
+        if (_state.value.busy) return
+        _state.update { it.copy(busy = true) }
+        scope.launch {
+            try {
+                withContext(Dispatchers.Default) { f.unlock(oldCode.toCharArray()) }
+                withContext(writer) {
+                    val current = vaultFile ?: return@withContext
+                    val next = current.withCode(k, newCode.toCharArray())
+                    writeToDisk(next)
+                    vaultFile = next
+                }
+                _state.update { it.copy(busy = false, message = "De code is gewijzigd") }
+            } catch (e: WrongCodeException) {
+                _state.update { it.copy(busy = false, message = "De huidige code klopt niet") }
+            } catch (e: Exception) {
+                _state.update { it.copy(busy = false, message = "Code wijzigen mislukt: ${e.message}") }
+            }
+        }
+    }
+
+    // ---- Inhoud ----
+
+    /** Past de kluis aan (meteen zichtbaar) en bewaart hem versleuteld. */
+    fun change(transform: (Vault, Long) -> Vault) {
+        val k = key ?: return
+        if (_state.value.stage != Stage.OPEN) return
+        val next = transform(_state.value.vault, now())
+        _state.update { it.copy(vault = next) }
+        updateFile { it.write(k, next) }
+        // Kort wachten, zodat een paar wijzigingen achter elkaar in één keer naar de NAS gaan
+        if (syncSettings != null) {
+            syncSoon?.cancel()
+            syncSoon = scope.launch {
+                delay(3000)
+                sync(manual = false)
+            }
+        }
+    }
+
+    fun saveEntry(entry: Entry) = change { v, t -> v.save(entry, t) }
+
+    /** Definitief verwijderen (vanuit de prullenbak). */
+    fun deleteEntry(id: String) = change { v, t -> v.delete(id, t) }
+
+    fun trash(ids: Set<String>) {
+        if (ids.isEmpty()) return
+        change { v, t -> v.trash(ids, t) }
+        message(if (ids.size == 1) "Naar de prullenbak ($TRASH_DAYS dagen terug te halen)" else "${ids.size} codes naar de prullenbak")
+    }
+
+    fun restore(ids: Set<String>) = change { v, t -> v.restore(ids, t) }
+
+    fun emptyTrash() = change { v, t -> v.trashed.fold(v) { acc, e -> acc.delete(e.id, t) } }
+
+    fun setClient(ids: Set<String>, clientId: String, clientName: String) = change { v, t -> v.setClient(ids, clientId, clientName, t) }
+
+    /** Vanuit IDP lite: alleen de codes van deze klant tonen (blijft staan tot hij gesloten wordt). */
+    fun showClient(id: String, name: String) {
+        if (id.isBlank()) return
+        _state.update { it.copy(clientFilter = ClientFilter(id.trim(), name.trim().ifEmpty { id.trim() })) }
+    }
+
+    fun clearClient() = _state.update { it.copy(clientFilter = null) }
+
+    fun setFavorite(ids: Set<String>, favorite: Boolean) = change { v, t -> v.setFavorite(ids, favorite, t) }
+
+    fun moveToGroup(ids: Set<String>, groupId: String) = change { v, t -> v.moveToGroup(ids, groupId, t) }
+
+    /** Nieuwe volgorde van de getoonde codes; de lijst staat daarna in de eigen volgorde. */
+    fun reorder(ids: List<String>) {
+        change { v, t -> v.reorder(ids, t) }
+        setSortCustom(true)
+    }
+
+    fun setSortCustom(custom: Boolean) {
+        prefs.put(PREF_SORT_CUSTOM, custom)
+        _state.update { it.copy(sortCustom = custom) }
+    }
+
+    fun setDraft(entry: Entry?) = _state.update { it.copy(draft = entry) }
+
+    fun message(text: String) = _state.update { it.copy(message = text) }
+
+    fun messageShown() = _state.update { it.copy(message = null) }
+
+    /** QR-code uit een afbeelding (bestand, klembord of schermafbeelding). */
+    fun scanImage(read: () -> String?, notFound: String) {
+        scope.launch {
+            val text = withContext(Dispatchers.Default) { read() }
+            if (text == null) message(notFound) else scanned(text)
+        }
+    }
+
+    fun scanImage(image: BufferedImage) = scanImage({ Qr.decode(image) }, "Geen QR-code gevonden in deze afbeelding")
+
+    /** Inhoud van een QR-code of een geplakte link: één code gaat eerst naar het invoervenster, meerdere komen er meteen bij. */
+    fun scanned(text: String) {
+        val found = OtpAuth.parseAll(text)
+        when {
+            found.isEmpty() -> message("Dit is geen code voor tweestapsverificatie (otpauth://…)")
+            found.size > 1 -> addAll(found)
+            _state.value.vault.visible.any {
+                it.sameCode(found.first()) && it.issuer.equals(found.first().issuer, true) && it.account.equals(found.first().account, true)
+            } -> message("Deze code staat er al in")
+            else -> setDraft(found.first())
+        }
+    }
+
+    private fun addAll(entries: List<Entry>) {
+        var added = 0
+        change { v, t ->
+            val (next, count) = v.addAll(entries, t)
+            added = count
+            next
+        }
+        val skipped = entries.size - added
+        message(
+            when {
+                added == 0 -> "Deze codes staan er al in"
+                skipped > 0 -> "$added codes toegevoegd, $skipped stonden er al in"
+                added == 1 -> "1 code toegevoegd"
+                else -> "$added codes toegevoegd"
+            }
+        )
+    }
+
+    // ---- Back-up en import ----
+
+    fun exportBackup(password: String, target: File) {
+        val vault = _state.value.vault
+        if (_state.value.stage != Stage.OPEN) return
+        _state.update { it.copy(busy = true) }
+        scope.launch {
+            try {
+                val text = withContext(Dispatchers.Default) { Backup.export(vault, password.toCharArray()) }
+                withContext(Dispatchers.IO) { target.writeText(text) }
+                val ids = vault.visible.map { it.id }.toSet()
+                prefs.put(PREF_BACKED_UP, ids.joinToString(","))
+                _state.update { it.copy(busy = false, backedUp = ids, message = "Back-up opgeslagen (${ids.size} codes)") }
+            } catch (e: Exception) {
+                _state.update { it.copy(busy = false, message = "Back-up maken mislukt: ${e.message}") }
+            }
+        }
+    }
+
+    /** Gekozen bestand: een eigen back-up (vraagt daarna het wachtwoord) of tekst met otpauth-regels. */
+    fun importFile(source: File) {
+        scope.launch {
+            try {
+                val text = withContext(Dispatchers.IO) {
+                    if (source.length() > MAX_IMPORT_BYTES) throw IllegalStateException("het bestand is te groot")
+                    source.readText()
+                }
+                if (Backup.isBackup(text)) {
+                    _state.update { it.copy(backupToRestore = text) }
+                } else {
+                    val found = OtpAuth.parseAll(text)
+                    if (found.isEmpty()) message("Geen codes gevonden in dit bestand") else addAll(found)
+                }
+            } catch (e: Exception) {
+                message("Importeren mislukt: ${e.message}")
+            }
+        }
+    }
+
+    fun cancelRestore() = _state.update { it.copy(backupToRestore = null) }
+
+    /** Zet een back-up terug: wat er al is blijft, per code wint de laatste wijziging. */
+    fun restoreBackup(password: String) {
+        val text = _state.value.backupToRestore ?: return
+        if (_state.value.busy) return
+        _state.update { it.copy(busy = true) }
+        scope.launch {
+            try {
+                val restored = withContext(Dispatchers.Default) { Backup.restore(text, password.toCharArray()) }
+                val before = _state.value.vault.visible.size
+                change { v, _ -> v.merge(restored) }
+                val after = _state.value.vault.visible.size
+                _state.update {
+                    it.copy(
+                        busy = false,
+                        backupToRestore = null,
+                        message = "Back-up teruggezet: ${restored.visible.size} codes in de back-up, ${after - before} nieuw"
+                    )
+                }
+            } catch (e: WrongCodeException) {
+                _state.update { it.copy(busy = false, message = "Het wachtwoord van de back-up klopt niet") }
+            } catch (e: Exception) {
+                _state.update { it.copy(busy = false, backupToRestore = null, message = e.message ?: "Terugzetten mislukt") }
+            }
+        }
+    }
+
+    // ---- Synchroniseren met de NAS ----
+
+    private fun startSyncTimer() {
+        syncTimer?.cancel()
+        syncTimer = scope.launch {
+            sync(manual = false)
+            while (true) {
+                delay(SYNC_EVERY_MS)
+                sync(manual = false)
+            }
+        }
+    }
+
+    /**
+     * Koppelen met de NAS. [code] leeg = eerste toestel: er wordt een nieuwe koppelcode gemaakt en op de NAS
+     * vastgelegd. Anders de koppelcode van een toestel dat al gekoppeld is.
+     */
+    fun syncConnect(address: String, code: String) {
+        val k = key ?: return
+        if (_state.value.sync.busy) return
+        val url = SyncSettings.normalizeUrl(address)
+        val first = code.isBlank()
+        when {
+            url.isEmpty() -> {
+                _state.update { it.copy(sync = it.sync.copy(status = "Vul het adres van de NAS in.", problem = true)) }
+                return
+            }
+            !first && !SyncKeys.isValid(code) -> {
+                _state.update { it.copy(sync = it.sync.copy(status = "De koppelcode is 20 tekens (letters en cijfers 2–7).", problem = true)) }
+                return
+            }
+        }
+        _state.update { it.copy(sync = it.sync.copy(busy = true, status = "Bezig met koppelen…", problem = false)) }
+        scope.launch {
+            try {
+                val useCode = if (first) SyncKeys.newCode() else SyncKeys.format(code)
+                withContext(Dispatchers.IO) {
+                    val client = SyncClient(HttpTransport(url), SyncKeys.fromCode(useCode))
+                    if (first) client.pair()
+                    client.check()
+                }
+                if (key !== k) return@launch
+                val settings = SyncSettings(url, SyncKeys.normalize(useCode))
+                syncSettings = settings
+                updateFile { it.withSyncSettings(k, settings) }
+                _state.update {
+                    it.copy(sync = SyncUi(configured = true, url = url, code = settings.code, status = "Gekoppeld"))
+                }
+                startSyncTimer()
+            } catch (e: SyncException) {
+                _state.update { it.copy(sync = it.sync.copy(busy = false, status = e.message ?: "Koppelen mislukt.", problem = true)) }
+            } catch (e: Exception) {
+                _state.update { it.copy(sync = it.sync.copy(busy = false, status = "Koppelen mislukt: ${e.message}", problem = true)) }
+            }
+        }
+    }
+
+    fun syncDisconnect() {
+        val k = key ?: return
+        syncSettings = null
+        syncTimer?.cancel()
+        syncSoon?.cancel()
+        updateFile { it.withSyncSettings(k, null) }
+        if (_state.value.wipeAfter > 0) setWipeAfter(0)
+        _state.update { it.copy(sync = SyncUi(), message = "Synchronisatie staat uit op deze pc") }
+    }
+
+    fun syncNow() {
+        scope.launch { sync(manual = true) }
+    }
+
+    /**
+     * Eén ronde: ophalen, samenvoegen, terugsturen. Niet bereikbaar (niet thuis, geen VPN) is geen fout:
+     * de volgende ronde probeert het opnieuw.
+     */
+    private suspend fun sync(manual: Boolean) {
+        val settings = syncSettings ?: return
+        val k = key ?: return
+        if (syncRunning) {
+            syncAgain = true
+            return
+        }
+        syncRunning = true
+        _state.update { it.copy(sync = it.sync.copy(busy = true)) }
+        try {
+            val local = _state.value.vault
+            val result = withContext(Dispatchers.IO) {
+                SyncClient(HttpTransport(settings.url), SyncKeys.fromCode(settings.code)).sync(local)
+            }
+            if (key === k && syncSettings == settings) {
+                // Intussen kan er op deze pc iets gewijzigd zijn: dat blijft staan
+                val current = _state.value.vault
+                val merged = current.merge(result.vault)
+                if (!merged.sameContent(current)) {
+                    _state.update { it.copy(vault = merged) }
+                    updateFile { it.write(k, merged) }
+                }
+                val time = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm"))
+                // Een klok die meer dan een halve minuut afwijkt geeft codes die geweigerd kunnen worden
+                val offset = (result.clockOffsetMs ?: 0L) / 1000
+                _state.update {
+                    it.copy(
+                        clockOffset = if (kotlin.math.abs(offset) >= CLOCK_WARN_SECONDS) offset else 0,
+                        sync = it.sync.copy(busy = false, status = "Gesynchroniseerd om $time", problem = false),
+                        message = if (manual) "Gesynchroniseerd met de NAS" else it.message
+                    )
+                }
+            }
+        } catch (e: SyncException) {
+            val away = e.kind == SyncException.Kind.UNREACHABLE
+            if (key === k) {
+                _state.update {
+                    it.copy(
+                        sync = it.sync.copy(
+                            busy = false,
+                            status = if (away) "NAS nu niet bereikbaar (alleen thuis of via VPN)" else (e.message ?: "Synchroniseren mislukt"),
+                            problem = !away
+                        ),
+                        message = if (manual) (e.message ?: "Synchroniseren mislukt") else it.message
+                    )
+                }
+            }
+        } catch (e: Exception) {
+            if (key === k) {
+                _state.update { it.copy(sync = it.sync.copy(busy = false, status = "Synchroniseren mislukt: ${e.message}", problem = true)) }
+            }
+        } finally {
+            syncRunning = false
+            if (key !== k) _state.update { it.copy(sync = it.sync.copy(busy = false)) }
+        }
+        if (syncAgain) {
+            syncAgain = false
+            sync(manual = false)
+        }
+    }
+
+    // ---- Instellingen ----
+
+    fun setLockMinutes(minutes: Int) {
+        prefs.put(PREF_LOCK_MINUTES, minutes)
+        _state.update { it.copy(lockMinutes = minutes) }
+    }
+
+    fun setLockOnMinimize(on: Boolean) {
+        prefs.put(PREF_LOCK_MINIMIZE, on)
+        _state.update { it.copy(lockOnMinimize = on) }
+    }
+
+    fun setHideFromCapture(on: Boolean) {
+        prefs.put(PREF_HIDE_CAPTURE, on)
+        _state.update { it.copy(hideFromCapture = on) }
+    }
+
+    fun setWipeAfter(count: Int) {
+        prefs.put(PREF_WIPE_AFTER, count)
+        _state.update { it.copy(wipeAfter = count) }
+    }
+
+    fun setClipSeconds(seconds: Int) {
+        prefs.put(PREF_CLIP_SECONDS, seconds)
+        _state.update { it.copy(clipSeconds = seconds) }
+    }
+
+    companion object {
+        private const val PREF_LOCK_MINUTES = "lock_minutes"
+        private const val PREF_LOCK_MINIMIZE = "lock_minimize"
+        private const val PREF_HIDE_CAPTURE = "hide_capture"
+        private const val PREF_CLIP_SECONDS = "clip_seconds"
+        private const val MAX_IMPORT_BYTES = 20L * 1024 * 1024
+        private const val SYNC_EVERY_MS = 120_000L
+        private const val PREF_SORT_CUSTOM = "sort_custom"
+        private const val PREF_BACKED_UP = "backed_up_ids"
+        private const val PREF_WIPE_AFTER = "wipe_after"
+        private const val PREF_FAILED_CODES = "failed_codes"
+        private const val CLOCK_WARN_SECONDS = 30
+        const val WIPE_AFTER_CODES = 10
+    }
+}

@@ -2,7 +2,7 @@
 
 Eigen 2FA-app van Neil Verschoore (NVict Service), ter vervanging van Authy: tijdcodes (TOTP) met groepen, een logo per
 code, tikken = kopiëren, versleutelde kluis, openen met de vingerafdruk (code als reserve), een versleutelde back-up en
-synchroniseren via de eigen NAS (alleen thuisnetwerk/VPN). Gestart 06-12-2026.
+synchroniseren via de eigen NAS (alleen thuisnetwerk/VPN). Android-app en Windows-programma. Gestart 06-12-2026.
 
 > **Werkwijze met Neil** (zelfde als `nvict-planning`): communicatie in het Nederlands; code in één keer definitief.
 > Release-link altijd als `https://github.com/nvict-service/nvict-auth/releases/tag/v1.0.N` (geen directe downloadlink).
@@ -16,6 +16,8 @@ synchroniseren via de eigen NAS (alleen thuisnetwerk/VPN). Gestart 06-12-2026.
   (`.github/workflows/build.yml`): `:core:test :app:assembleRelease` → `NVictAuth-1.0.N.apk` en `NVictAuth-NAS-1.0.N.zip`
   (de map `nas/`) in release `v1.0.<run_number>`; de tests draaien tegen de echte `nas/server.py` (`NVA_SYNC_TEST_URL`);
   alleen de nieuwste release blijft staan. Commit zonder build: `[skip ci]` in het commitbericht.
+  De job `android` compileert ook `:desktop:compileKotlin` (snelle foutmelding); de job `windows` (windows-latest, na
+  `android`) bouwt `:desktop:packageMsi` → `NVictAuth-1.0.N-setup.msi` in dezelfde release.
 - Compilefouten: bij een mislukte build staan de foutregels als commit-comment
   (`gh api repos/nvict-service/nvict-auth/commits/<sha>/comments --jq '.[].body'`).
 - Lokaal bouwen kan niet in de sandbox (geen Maven/Android SDK). `:core` is wél lokaal te compileren en te testen met de
@@ -86,6 +88,39 @@ synchroniseren via de eigen NAS (alleen thuisnetwerk/VPN). Gestart 06-12-2026.
   (`awaitEachGesture`: op het greepje meteen slepen, elders na vasthouden), plek uit de vingerpositie, meeschuiven bij de
   rand, uitleg bovenaan, "Volgorde wijzigen" ook in het menu bij lang drukken. Nog niet door Neil bevestigd.
 
+## Windows-programma (v1.0.6, 06-12-2026; `:desktop`, Compose Desktop 1.7.3 op `:core`)
+
+- Eigen schermen voor Windows (niet de Android-schermen): `desktop/src/main/kotlin/nl/nvict/auth/desktop/`.
+  Gegevens in `%APPDATA%\NVict Auth` (`vault.json`, `settings.properties`, `log.txt`, `link.token`, `app.path`).
+  MSI per gebruiker, eigen `upgradeUuid`, pictogram `desktop/icon.ico` (schild met sleutelgat, zoals Android).
+- `AuthModel` = de Windows-versie van `AuthViewModel` (zelfde regels: schrijfthread, sync bij openen / 3 s na een
+  wijziging / elke 2 min, prullenbak, back-up, wissen na 10 foute codes). De kluis op de pc is een eigen kluisbestand
+  met een eigen code; de inhoud komt via de NAS (zelfde koppelcode als de telefoon).
+- **Windows Hello** (`Hello.kt`): Windows maakt een sleutel "NVict Auth" (KeyCredentialManager) die alleen na Windows Hello
+  te gebruiken is; een vast willekeurig getal (`VaultFile.bioIv`) wordt ondertekend, SHA-256 van de handtekening is de
+  sleutel waarmee de kluissleutel verpakt is, daaroverheen DPAPI van het Windows-account (`VaultFile.byBio`). De aanroep
+  loopt via Windows PowerShell 5.1 (`-EncodedCommand`, zonder venster); het venster van Windows Hello wordt naar voren
+  gehaald (`Credential Dialog Xaml Host`). Aanzetten vraagt twee keer om Hello (sleutel maken + ondertekenen). Bij het
+  starten wordt meteen om Hello gevraagd, na vergrendelen niet (knop). Sleutel weg of ander account → Hello uit, code nodig.
+- Vergrendelen: zonder activiteit (1/5/15/60 min of niet; `lock_minutes`), bij minimaliseren (`lock_minimize`), knop.
+  Venster verborgen voor schermopnames (`SetWindowDisplayAffinity`, instelbaar: `hide_capture`), donkere titelbalk (DWM).
+- Scherm (`ui/MainScreen.kt`): links groepen (kleur, aantal), prullenbak, groepen beheren; midden kaarten in een raster
+  (klik = kopiëren, laatste 5 s rood + volgende code, ⋮ of rechtsklik = menu: bewerken, vastzetten, naar groep, klant,
+  QR-code tonen, omhoog/omlaag, verwijderen); boven zoeken, Op naam / Eigen volgorde, + Toevoegen (QR van het scherm:
+  venster minimaliseert en alle schermen worden afgezocht; QR van het klembord; QR uit een afbeelding; otpauth-link
+  plakken; handmatig; importeren), synchroniseren, instellingen, vergrendelen. `ui/Dialogs.kt`: code bewerken (logo:
+  letter / symbool / afbeelding als `i:<base64 png>`), groepen, klant kiezen, instellingen.
+- **Niet in het Windows-programma:** meerdere codes selecteren, slepen (volgorde gaat met Omhoog/Omlaag), camera.
+  Een gekopieerde code komt in de klembordgeschiedenis van Windows (Win+V) als die aan staat; alleen het klembord zelf
+  wordt na 30 s gewist.
+- **Koppeling met IDP lite op Windows** (`IdpLink.kt`, alles op 127.0.0.1): NVict Auth luistert op poort **47831**
+  (`POST /show` = venster tonen; `POST /client` met kop `X-NVA-Token` = inhoud van `%APPDATA%\NVict Auth\link.token` en
+  JSON `{"id","name"}` = codes van die klant tonen). Starten met `--client-id=… --client-name=…` doet hetzelfde (een
+  tweede start geeft het door aan de eerste); `app.path` = pad van het programma, zodat IDP lite het kan starten.
+  Klant kiezen: `GET http://127.0.0.1:47821/clients` bij IDP lite met kop `X-IDP-Token` = inhoud van
+  `%APPDATA%\IDP lite\nvictauth.token`, antwoord `{"ok":true,"clients":[{"id","name","city"}]}`. Er gaan nooit codes
+  of sleutels naar IDP lite. IDP lite-kant: repo `nvict-planning`, wens 90.
+
 ## Koppeling met IDP lite (v1.0.5, 06-12-2026; keuze Neil: klantkiezer van IDP lite + knop in IDP lite, later ook Windows)
 
 - Doel: bij een code zien van welke klant hij is. `Entry.clientId` (Klant-id = debiteur-/crediteurnummer uit IDP lite) en
@@ -96,16 +131,14 @@ synchroniseren via de eigen NAS (alleen thuisnetwerk/VPN). Gestart 06-12-2026.
   `UiState.clientFilter`; na het openen van de kluis toont de lijst alleen de codes van die klant ("Alle codes" sluit het);
   een nieuwe code krijgt die klant alvast.
 - **Er gaan nooit codes of sleutels naar IDP lite**; de koppeling staat alleen in de (versleutelde) kluis.
-- IDP lite-kant: repo `nvict-planning`, wens 89 (`nvictauth/`). Windows: nog te doen, samen met het Windows-programma
-  (IDP lite luistert daar al op 127.0.0.1:47821).
+- IDP lite-kant: repo `nvict-planning`, wens 89 (`nvictauth/`). Windows: zie "Windows-programma" hierboven.
 
 ## Plan
 
 1. **Fase 1 (v1.0.1, 06-12-2026):** Android-app zoals hierboven. Gebouwd, niet op een toestel getest bij oplevering.
 2. **Fase 2a (06-12-2026):** eigen QR-scanner, synchroniseren via de NAS (server + app). De server is lokaal en in de
    build getest tegen de kern; **niet getest op de echte NAS en niet in de app op een toestel**.
-3. **Fase 2b (nog te doen):** los Windows-programma (Compose Desktop op `:core`, zelfde synchronisatie), te openen met
-   Windows Hello.
+3. **Fase 2b (v1.0.6, 06-12-2026):** Windows-programma, zie "Windows-programma" hieronder. Gebouwd, **niets ervan op een pc getest**.
 4. Passkeys: bewust niet (besluit Neil 06-12-2026).
 
 ## Overzetten uit Authy

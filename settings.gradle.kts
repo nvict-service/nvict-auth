@@ -15,4 +15,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "NVictAuth"
-include(":core", ":app")
+include(":core", ":app", ":desktop")
