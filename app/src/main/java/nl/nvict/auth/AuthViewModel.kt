@@ -24,6 +24,7 @@ import nl.nvict.auth.core.SyncClient
 import nl.nvict.auth.core.SyncException
 import nl.nvict.auth.core.SyncKeys
 import nl.nvict.auth.core.SyncSettings
+import nl.nvict.auth.core.TRASH_DAYS
 import nl.nvict.auth.core.Vault
 import nl.nvict.auth.core.VaultException
 import nl.nvict.auth.core.VaultFile
@@ -68,8 +69,21 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
         val lockDelay: Int = 0,
         /** Seconden waarna een gekopieerde code van het klembord gaat (0 = niet). */
         val clipSeconds: Int = 30,
-        val sync: SyncUi = SyncUi()
-    )
+        val sync: SyncUi = SyncUi(),
+        /** Lijst in de eigen volgorde (anders op naam). */
+        val sortCustom: Boolean = false,
+        /** Id's van de codes die in het laatste back-upbestand zaten; null = nog nooit een back-up gemaakt. */
+        val backedUp: Set<String>? = null,
+        /** Klok van de NAS min die van dit toestel, in seconden (0 = gelijk of onbekend). */
+        val clockOffset: Long = 0,
+        /** Kluis wissen na zoveel foute codes achter elkaar (0 = uit). */
+        val wipeAfter: Int = 0,
+        /** Foute codes achter elkaar sinds de laatste keer openen. */
+        val failedCodes: Int = 0
+    ) {
+        /** Codes die nog niet in een back-upbestand staan. */
+        val notBackedUp: Int get() = vault.visible.count { backedUp == null || it.id !in backedUp }
+    }
 
     private val prefs = app.getSharedPreferences("nvict_auth", Context.MODE_PRIVATE)
     private val file = File(app.filesDir, "vault.json")
@@ -91,7 +105,14 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
     private var syncSoon: Job? = null
 
     private val _state = MutableStateFlow(
-        UiState(lockDelay = prefs.getInt(PREF_LOCK_DELAY, 0), clipSeconds = prefs.getInt(PREF_CLIP_SECONDS, 30))
+        UiState(
+            lockDelay = prefs.getInt(PREF_LOCK_DELAY, 0),
+            clipSeconds = prefs.getInt(PREF_CLIP_SECONDS, 30),
+            sortCustom = prefs.getBoolean(PREF_SORT_CUSTOM, false),
+            backedUp = prefs.getStringSet(PREF_BACKED_UP, null)?.toSet(),
+            wipeAfter = prefs.getInt(PREF_WIPE_AFTER, 0),
+            failedCodes = prefs.getInt(PREF_FAILED_CODES, 0)
+        )
     )
     val state: StateFlow<UiState> = _state.asStateFlow()
 
@@ -176,20 +197,67 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 opened(k, vault)
             } catch (e: WrongCodeException) {
-                _state.update { it.copy(busy = false, error = "De code klopt niet.") }
+                wrongCode()
             } catch (e: Exception) {
                 _state.update { it.copy(busy = false, error = e.message ?: "Openen mislukt.") }
             }
         }
     }
 
-    private fun opened(k: ByteArray, vault: Vault) {
+    /** Foute code: tellen, en de kluis wissen als dat is ingesteld en de grens bereikt is. */
+    private fun wrongCode() {
+        val failed = _state.value.failedCodes + 1
+        val limit = _state.value.wipeAfter
+        prefs.edit().putInt(PREF_FAILED_CODES, failed).apply()
+        if (limit > 0 && failed >= limit) {
+            wipe()
+            return
+        }
+        val left = if (limit > 0) limit - failed else 0
+        _state.update {
+            it.copy(
+                busy = false,
+                failedCodes = failed,
+                error = when {
+                    left == 1 -> "De code klopt niet. Nog 1 poging, daarna wordt de kluis op dit toestel gewist."
+                    left in 2..5 -> "De code klopt niet. Nog $left pogingen, daarna wordt de kluis op dit toestel gewist."
+                    else -> "De code klopt niet."
+                }
+            )
+        }
+    }
+
+    /** Kluis van dit toestel weg (na te veel foute codes). Wat op de NAS en in back-ups staat blijft bestaan. */
+    private fun wipe() {
+        BioKey.delete()
+        vaultFile = null
+        key = null
+        syncSettings = null
+        viewModelScope.launch(writer) {
+            file.delete()
+            File(file.parentFile, file.name + ".tmp").delete()
+        }
+        prefs.edit().remove(PREF_FAILED_CODES).remove(PREF_WIPE_AFTER).remove(PREF_BACKED_UP).apply()
+        _state.update {
+            UiState(
+                stage = Stage.SETUP,
+                error = "De kluis op dit toestel is gewist na te veel foute codes.",
+                lockDelay = it.lockDelay, clipSeconds = it.clipSeconds, sortCustom = it.sortCustom
+            )
+        }
+    }
+
+    private fun opened(k: ByteArray, opened: Vault) {
         key = k
         val sync = vaultFile?.syncSettings(k)
         syncSettings = sync
+        // Wat langer dan 30 dagen in de prullenbak zit gaat nu definitief weg
+        val vault = opened.purge(now())
+        if (!vault.sameContent(opened)) updateFile { it.write(k, vault) }
+        prefs.edit().remove(PREF_FAILED_CODES).apply()
         _state.update {
             it.copy(
-                stage = Stage.OPEN, vault = vault, busy = false, error = null,
+                stage = Stage.OPEN, vault = vault, busy = false, error = null, failedCodes = 0, clockOffset = 0,
                 sync = if (sync != null) SyncUi(configured = true, url = sync.url, code = sync.code) else SyncUi()
             )
         }
@@ -320,7 +388,41 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
 
     fun saveEntry(entry: Entry) = change { v, t -> v.save(entry, t) }
 
+    /** Definitief verwijderen (vanuit de prullenbak). */
     fun deleteEntry(id: String) = change { v, t -> v.delete(id, t) }
+
+    fun trash(ids: Set<String>) {
+        if (ids.isEmpty()) return
+        change { v, t -> v.trash(ids, t) }
+        message(if (ids.size == 1) "Naar de prullenbak ($TRASH_DAYS dagen terug te halen)" else "${ids.size} codes naar de prullenbak")
+    }
+
+    fun restore(ids: Set<String>) = change { v, t -> v.restore(ids, t) }
+
+    fun emptyTrash() = change { v, t -> v.trashed.fold(v) { acc, e -> acc.delete(e.id, t) } }
+
+    fun setFavorite(ids: Set<String>, favorite: Boolean) = change { v, t -> v.setFavorite(ids, favorite, t) }
+
+    fun moveToGroup(ids: Set<String>, groupId: String) = change { v, t -> v.moveToGroup(ids, groupId, t) }
+
+    /** Nieuwe volgorde van de getoonde codes; de lijst staat daarna in de eigen volgorde. */
+    fun reorder(ids: List<String>) {
+        change { v, t -> v.reorder(ids, t) }
+        setSortCustom(true)
+    }
+
+    fun setSortCustom(custom: Boolean) {
+        prefs.edit().putBoolean(PREF_SORT_CUSTOM, custom).apply()
+        _state.update { it.copy(sortCustom = custom) }
+    }
+
+    /** QR-code uit een gekozen afbeelding (foto of schermafbeelding). */
+    fun scanImage(source: Uri) {
+        viewModelScope.launch {
+            val text = withContext(Dispatchers.Default) { Qr.decode(getApplication<Application>(), source) }
+            if (text == null) message("Geen QR-code gevonden in deze afbeelding") else scanned(text)
+        }
+    }
 
     fun setDraft(entry: Entry?) = _state.update { it.copy(draft = entry) }
 
@@ -373,7 +475,9 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
                         ?: throw IllegalStateException("bestand niet te openen")
                     out.use { it.write(text.toByteArray(Charsets.UTF_8)) }
                 }
-                _state.update { it.copy(busy = false, message = "Back-up opgeslagen (${vault.visible.size} codes)") }
+                val ids = vault.visible.map { it.id }.toSet()
+                prefs.edit().putStringSet(PREF_BACKED_UP, ids).apply()
+                _state.update { it.copy(busy = false, backedUp = ids, message = "Back-up opgeslagen (${ids.size} codes)") }
             } catch (e: Exception) {
                 _state.update { it.copy(busy = false, message = "Back-up maken mislukt: ${e.message}") }
             }
@@ -528,8 +632,11 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
                     updateFile { it.write(k, merged) }
                 }
                 val time = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm"))
+                // Een klok die meer dan een halve minuut afwijkt geeft codes die geweigerd kunnen worden
+                val offset = (result.clockOffsetMs ?: 0L) / 1000
                 _state.update {
                     it.copy(
+                        clockOffset = if (kotlin.math.abs(offset) >= CLOCK_WARN_SECONDS) offset else 0,
                         sync = it.sync.copy(busy = false, status = "Gesynchroniseerd om $time", problem = false),
                         message = if (manual) "Gesynchroniseerd met de NAS" else it.message
                     )
@@ -570,6 +677,11 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(lockDelay = seconds) }
     }
 
+    fun setWipeAfter(count: Int) {
+        prefs.edit().putInt(PREF_WIPE_AFTER, count).apply()
+        _state.update { it.copy(wipeAfter = count) }
+    }
+
     fun setClipSeconds(seconds: Int) {
         prefs.edit().putInt(PREF_CLIP_SECONDS, seconds).apply()
         _state.update { it.copy(clipSeconds = seconds) }
@@ -580,5 +692,11 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
         private const val PREF_CLIP_SECONDS = "clip_seconds"
         private const val MAX_IMPORT_BYTES = 20 * 1024 * 1024
         private const val SYNC_EVERY_MS = 120_000L
+        private const val PREF_SORT_CUSTOM = "sort_custom"
+        private const val PREF_BACKED_UP = "backed_up_ids"
+        private const val PREF_WIPE_AFTER = "wipe_after"
+        private const val PREF_FAILED_CODES = "failed_codes"
+        private const val CLOCK_WARN_SECONDS = 30
+        const val WIPE_AFTER_CODES = 10
     }
 }

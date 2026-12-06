@@ -82,4 +82,5 @@ dependencies {
 
     // QR-code scannen in de app zelf met de open bibliotheek ZXing (geen Google Play-services, niets verlaat het toestel)
     implementation("com.journeyapps:zxing-android-embedded:4.3.0")
+    implementation("com.google.zxing:core:3.5.3")
 }

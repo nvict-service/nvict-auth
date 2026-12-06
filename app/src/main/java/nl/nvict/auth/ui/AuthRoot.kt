@@ -19,6 +19,7 @@ import nl.nvict.auth.core.Group
 class Host(
     val version: String,
     val scanQr: () -> Unit,
+    val scanImage: () -> Unit,
     val pickImport: () -> Unit,
     val exportBackup: (password: String) -> Unit,
     val pickImage: ((String?) -> Unit) -> Unit,
@@ -27,7 +28,7 @@ class Host(
     val bioEnable: () -> Unit
 )
 
-private enum class Screen { LIST, EDIT, GROUPS, SETTINGS }
+private enum class Screen { LIST, EDIT, GROUPS, TRASH, SETTINGS }
 
 @Composable
 fun AuthRoot(vm: AuthViewModel, state: AuthViewModel.UiState, host: Host) {
@@ -61,6 +62,7 @@ private fun OpenRoot(vm: AuthViewModel, state: AuthViewModel.UiState, host: Host
     var screen by remember { mutableStateOf(Screen.LIST) }
     var editing by remember { mutableStateOf<Entry?>(null) }
     var editingNew by remember { mutableStateOf(false) }
+    var openTab by remember { mutableStateOf("") }
     // Bij het scannen van veel codes achter elkaar: de laatst gekozen groep staat alvast ingevuld
     var lastGroup by remember { mutableStateOf("") }
     var scanned by remember { mutableStateOf(false) }
@@ -78,6 +80,12 @@ private fun OpenRoot(vm: AuthViewModel, state: AuthViewModel.UiState, host: Host
     }
 
     BackHandler(enabled = screen != Screen.LIST) { screen = Screen.LIST }
+
+    val newGroup: (String) -> String = { name ->
+        val group = Group(name = name)
+        vm.change { v, t -> v.saveGroup(group, t) }
+        group.id
+    }
 
     val saveAndScan: ((Entry) -> Unit)? = if (editingNew && scanned) {
         { saved: Entry ->
@@ -101,11 +109,7 @@ private fun OpenRoot(vm: AuthViewModel, state: AuthViewModel.UiState, host: Host
                     screen = Screen.LIST
                 },
                 onSaveAndScan = saveAndScan,
-                onNewGroup = { name ->
-                    val group = Group(name = name)
-                    vm.change { v, t -> v.saveGroup(group, t) }
-                    group.id
-                },
+                onNewGroup = newGroup,
                 onPickImage = host.pickImage,
                 onCancel = { screen = Screen.LIST }
             )
@@ -130,29 +134,48 @@ private fun OpenRoot(vm: AuthViewModel, state: AuthViewModel.UiState, host: Host
             onSyncConnect = vm::syncConnect,
             onSyncNow = vm::syncNow,
             onSyncOff = vm::syncDisconnect,
+            onWipeAfter = vm::setWipeAfter,
+            onBack = { screen = Screen.LIST }
+        )
+        screen == Screen.TRASH -> TrashScreen(
+            vault = state.vault,
+            onRestore = { e -> vm.restore(setOf(e.id)) },
+            onDelete = { e -> vm.deleteEntry(e.id) },
+            onEmpty = vm::emptyTrash,
             onBack = { screen = Screen.LIST }
         )
         else -> ListScreen(
-            vault = state.vault,
-            onCopy = host.copyCode,
-            onEdit = { e ->
-                editing = e
-                editingNew = false
-                scanned = false
-                screen = Screen.EDIT
-            },
-            onDelete = { e -> vm.deleteEntry(e.id) },
-            onScan = host.scanQr,
-            onManual = {
-                editing = Entry()
-                editingNew = true
-                scanned = false
-                screen = Screen.EDIT
-            },
-            onImport = host.pickImport,
-            onGroups = { screen = Screen.GROUPS },
-            onSettings = { screen = Screen.SETTINGS },
-            onLock = vm::lock
+            openTab = openTab,
+            onTab = { openTab = it },
+            state = state,
+            actions = ListActions(
+                copy = host.copyCode,
+                edit = { e ->
+                    editing = e
+                    editingNew = false
+                    scanned = false
+                    screen = Screen.EDIT
+                },
+                trash = vm::trash,
+                favorite = vm::setFavorite,
+                move = vm::moveToGroup,
+                newGroup = newGroup,
+                reorder = vm::reorder,
+                sortCustom = vm::setSortCustom,
+                scan = host.scanQr,
+                scanImage = host.scanImage,
+                manual = {
+                    editing = Entry()
+                    editingNew = true
+                    scanned = false
+                    screen = Screen.EDIT
+                },
+                importFile = host.pickImport,
+                groups = { screen = Screen.GROUPS },
+                trashScreen = { screen = Screen.TRASH },
+                settings = { screen = Screen.SETTINGS },
+                lock = vm::lock
+            )
         )
     }
 

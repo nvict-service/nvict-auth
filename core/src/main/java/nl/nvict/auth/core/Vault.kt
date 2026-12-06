@@ -25,6 +25,14 @@ data class Entry(
     val period: Int = 30,
     val groupId: String = "",
     val icon: String = "",
+    /** Vastgezet: staat bovenaan. */
+    val favorite: Boolean = false,
+    /** Plek in de eigen volgorde (0 = nog niet ingedeeld). */
+    val sort: Long = 0,
+    /** Vrije notitie, bijvoorbeeld de herstelcodes van de dienst. */
+    val note: String = "",
+    /** Tijdstip waarop de code in de prullenbak is gezet (0 = niet in de prullenbak). */
+    val trashedAt: Long = 0,
     val updatedAt: Long = 0,
     val deleted: Boolean = false
 ) {
@@ -48,16 +56,68 @@ data class Group(
     val id: String = UUID.randomUUID().toString(),
     val name: String = "",
     val sort: Long = 0,
+    /** Kleur van de groep als ARGB (0 = geen). */
+    val color: Long = 0,
     val updatedAt: Long = 0,
     val deleted: Boolean = false
 )
 
 data class Vault(val entries: List<Entry> = emptyList(), val groups: List<Group> = emptyList()) {
 
-    /** Codes die getoond worden, op naam. */
+    /** Codes die getoond worden (niet verwijderd, niet in de prullenbak), op naam. */
     val visible: List<Entry>
-        get() = entries.filter { !it.deleted }
-            .sortedWith(compareBy({ it.title.lowercase() }, { it.account.lowercase() }))
+        get() = entries.filter { !it.deleted && it.trashedAt == 0L }.sortedWith(BY_NAME)
+
+    /** Prullenbak, laatst weggegooid bovenaan. */
+    val trashed: List<Entry>
+        get() = entries.filter { !it.deleted && it.trashedAt != 0L }.sortedByDescending { it.trashedAt }
+
+    /** Volgorde in de lijst: vastgezette codes eerst, daarna op naam of ([custom]) in de eigen volgorde. */
+    fun ordered(list: List<Entry>, custom: Boolean): List<Entry> =
+        list.sortedWith(compareByDescending<Entry> { it.favorite }.then(if (custom) BY_SORT else BY_NAME))
+
+    /** Naar de prullenbak; blijft [TRASH_DAYS] dagen terug te halen. */
+    fun trash(ids: Set<String>, now: Long): Vault = copy(entries = entries.map {
+        if (it.id in ids && !it.deleted && it.trashedAt == 0L) it.copy(trashedAt = now, updatedAt = now) else it
+    })
+
+    fun restore(ids: Set<String>, now: Long): Vault = copy(entries = entries.map {
+        if (it.id in ids && !it.deleted && it.trashedAt != 0L) it.copy(trashedAt = 0, updatedAt = now) else it
+    })
+
+    /** Wat langer dan [TRASH_DAYS] dagen in de prullenbak zit gaat definitief weg. */
+    fun purge(now: Long): Vault {
+        val old = trashed.filter { now - it.trashedAt >= TRASH_DAYS * DAY_MS }.map { it.id }
+        return old.fold(this) { v, id -> v.delete(id, now) }
+    }
+
+    /** Dagen tot een code uit de prullenbak definitief verdwijnt (minstens 0). */
+    fun daysLeft(entry: Entry, now: Long): Int =
+        (TRASH_DAYS - (now - entry.trashedAt) / DAY_MS).toInt().coerceIn(0, TRASH_DAYS)
+
+    fun setFavorite(ids: Set<String>, favorite: Boolean, now: Long): Vault = copy(entries = entries.map {
+        if (it.id in ids && !it.deleted && it.favorite != favorite) it.copy(favorite = favorite, updatedAt = now) else it
+    })
+
+    fun moveToGroup(ids: Set<String>, groupId: String, now: Long): Vault = copy(entries = entries.map {
+        if (it.id in ids && !it.deleted && it.groupId != groupId) it.copy(groupId = groupId, updatedAt = now) else it
+    })
+
+    /**
+     * Eigen volgorde: [ids] is de nieuwe volgorde van een deel van de codes (een tabblad). Die codes wisselen
+     * onderling van plek; de rest blijft staan waar hij stond. De eerste keer krijgt elke code een plek op
+     * basis van de volgorde op naam.
+     */
+    fun reorder(ids: List<String>, now: Long): Vault {
+        val rank = visible.sortedWith(BY_SORT).mapIndexed { i, e -> e.id to (i + 1).toLong() }.toMap()
+        val known = ids.filter { it in rank }
+        val slots = known.map { rank.getValue(it) }.sorted()
+        val moved = known.mapIndexed { i, id -> id to slots[i] }.toMap()
+        return copy(entries = entries.map { e ->
+            val target = moved[e.id] ?: rank[e.id]
+            if (target != null && target != e.sort) e.copy(sort = target, updatedAt = now) else e
+        })
+    }
 
     val visibleGroups: List<Group>
         get() = groups.filter { !it.deleted }.sortedWith(compareBy({ it.sort }, { it.name.lowercase() }))
@@ -84,7 +144,7 @@ data class Vault(val entries: List<Entry> = emptyList(), val groups: List<Group>
         else copy(entries = entries + stamped)
     }
 
-    /** Verwijderen laat een lege regel achter (zonder sleutel), zie [Entry]. */
+    /** Definitief verwijderen; laat een lege regel achter (zonder sleutel), zie [Entry]. */
     fun delete(entryId: String, now: Long): Vault = copy(entries = entries.map {
         if (it.id == entryId) Entry(id = it.id, updatedAt = now, deleted = true) else it
     })
@@ -165,9 +225,17 @@ data class Vault(val entries: List<Entry> = emptyList(), val groups: List<Group>
     }
 }
 
+private val BY_NAME: Comparator<Entry> = compareBy({ it.title.lowercase() }, { it.account.lowercase() })
+private val BY_SORT: Comparator<Entry> = compareBy<Entry> { if (it.sort == 0L) Long.MAX_VALUE else it.sort }.then(BY_NAME)
+
+/** Dagen dat een code in de prullenbak blijft. */
+const val TRASH_DAYS = 30
+private const val DAY_MS = 24L * 60 * 60 * 1000
+
 /** De kluis als JSON (alleen binnen de versleutelde bestanden). */
 object VaultJson {
-    const val VERSION = 1
+    /** 2 = met favoriet, eigen volgorde, notitie, prullenbak en groepskleur (een oudere app zou die weggooien). */
+    const val VERSION = 2
     private val json = Json { ignoreUnknownKeys = true }
 
     fun encode(vault: Vault): String = buildJsonObject {
@@ -184,6 +252,10 @@ object VaultJson {
                     put("period", e.period)
                     put("group", e.groupId)
                     put("icon", e.icon)
+                    put("fav", e.favorite)
+                    put("sort", e.sort)
+                    put("note", e.note)
+                    put("trashed", e.trashedAt)
                     put("updated", e.updatedAt)
                     put("deleted", e.deleted)
                 })
@@ -195,6 +267,7 @@ object VaultJson {
                     put("id", g.id)
                     put("name", g.name)
                     put("sort", g.sort)
+                    put("color", g.color)
                     put("updated", g.updatedAt)
                     put("deleted", g.deleted)
                 })
@@ -218,6 +291,10 @@ object VaultJson {
                     period = e.int("period", 30),
                     groupId = e.str("group"),
                     icon = e.str("icon"),
+                    favorite = e.bool("fav"),
+                    sort = e.long("sort"),
+                    note = e.str("note"),
+                    trashedAt = e.long("trashed"),
                     updatedAt = e.long("updated"),
                     deleted = e.bool("deleted")
                 )
@@ -227,6 +304,7 @@ object VaultJson {
                     id = g.str("id").ifBlank { UUID.randomUUID().toString() },
                     name = g.str("name"),
                     sort = g.long("sort"),
+                    color = g.long("color"),
                     updatedAt = g.long("updated"),
                     deleted = g.bool("deleted")
                 )

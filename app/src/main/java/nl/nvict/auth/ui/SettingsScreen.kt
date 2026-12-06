@@ -50,8 +50,10 @@ fun SettingsScreen(
     onSyncConnect: (address: String, code: String) -> Unit,
     onSyncNow: () -> Unit,
     onSyncOff: () -> Unit,
+    onWipeAfter: (Int) -> Unit,
     onBack: () -> Unit
 ) {
+    var confirmWipe by remember { mutableStateOf(false) }
     var changingCode by remember { mutableStateOf(false) }
     var exporting by remember { mutableStateOf(false) }
     var syncSetup by remember { mutableStateOf(false) }
@@ -81,6 +83,21 @@ fun SettingsScreen(
                         listOf(0 to "Zodra de app sluit", 60 to "Na 1 minuut", 300 to "Na 5 minuten"),
                         onLockDelay
                     )
+                    Line()
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Kluis wissen na ${AuthViewModel.WIPE_AFTER_CODES} foute codes", color = NVictColors.Text)
+                            Text(
+                                if (sync.configured) "Alleen op dit toestel; de NAS houdt je codes" else "Kan alleen als synchroniseren met de NAS aan staat",
+                                color = NVictColors.TextMuted, fontSize = 12.sp
+                            )
+                        }
+                        Switch(
+                            checked = state.wipeAfter > 0,
+                            enabled = sync.configured || state.wipeAfter > 0,
+                            onCheckedChange = { if (it) confirmWipe = true else onWipeAfter(0) }
+                        )
+                    }
                 }
             }
 
@@ -126,7 +143,16 @@ fun SettingsScreen(
             SectionTitle("Back-up")
             AppCard {
                 Column {
-                    LinkRow("Back-up maken", "Versleuteld bestand met een eigen wachtwoord") { exporting = true }
+                    LinkRow(
+                        "Back-up maken",
+                        when {
+                            state.vault.visible.isEmpty() -> "Versleuteld bestand met een eigen wachtwoord"
+                            state.backedUp == null -> "Nog geen back-upbestand gemaakt"
+                            state.notBackedUp == 0 -> "Alle codes staan in je laatste back-upbestand"
+                            state.notBackedUp == 1 -> "1 code staat nog niet in een back-upbestand"
+                            else -> "${state.notBackedUp} codes staan nog niet in een back-upbestand"
+                        }
+                    ) { exporting = true }
                     Line()
                     LinkRow("Back-up terugzetten of importeren", "Een back-up van NVict Auth, of een tekstbestand met otpauth-regels") { onImport() }
                 }
@@ -158,6 +184,23 @@ fun SettingsScreen(
             busy = state.busy,
             onConfirm = onChangeCode,
             onClose = { changingCode = false }
+        )
+    }
+
+    if (confirmWipe) {
+        AlertDialog(
+            onDismissRequest = { confirmWipe = false },
+            title = { Text("Kluis wissen na foute codes?") },
+            text = {
+                Text(
+                    "Na ${AuthViewModel.WIPE_AFTER_CODES} foute codes achter elkaar wordt de kluis op dit toestel gewist. Je codes blijven op de NAS " +
+                        "staan, maar die zijn alleen terug te halen met de koppelcode. Noteer de koppelcode dus ergens buiten je telefoon " +
+                        "(Koppelcode tonen), of zorg dat er een tweede toestel gekoppeld is. Zonder koppelcode en zonder back-upbestand " +
+                        "ben je na het wissen alles kwijt."
+                )
+            },
+            confirmButton = { TextButton(onClick = { confirmWipe = false; onWipeAfter(AuthViewModel.WIPE_AFTER_CODES) }) { Text("Aanzetten", color = NVictColors.Overdue) } },
+            dismissButton = { TextButton(onClick = { confirmWipe = false }) { Text("Annuleren") } }
         )
     }
 

@@ -19,6 +19,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -72,13 +73,14 @@ fun EditScreen(
     var digits by rememberSaveable { mutableStateOf(original.digits) }
     var period by rememberSaveable { mutableStateOf(original.period.toString()) }
     var algorithm by rememberSaveable { mutableStateOf(original.algorithm.name) }
+    var note by rememberSaveable { mutableStateOf(original.note) }
+    var favorite by rememberSaveable { mutableStateOf(original.favorite) }
     var advanced by rememberSaveable {
         mutableStateOf(original.digits != 6 || original.period != 30 || original.algorithm != Algorithm.SHA1)
     }
     var showSecret by remember { mutableStateOf(false) }
     var symbolPicker by remember { mutableStateOf(false) }
     var groupPicker by remember { mutableStateOf(false) }
-    var newGroup by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 
     val preview = original.copy(issuer = issuer, account = account, icon = icon)
@@ -99,6 +101,8 @@ fun EditScreen(
                     secret = Base32.normalize(secret),
                     groupId = groupId,
                     icon = icon,
+                    note = note.trim(),
+                    favorite = favorite,
                     digits = digits,
                     period = periodValue,
                     algorithm = Algorithm.of(algorithm)
@@ -162,6 +166,11 @@ fun EditScreen(
                 }
             }
 
+            Row(Modifier.fillMaxWidth().clickable { favorite = !favorite }.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(checked = favorite, onCheckedChange = { favorite = it })
+                Text("Bovenaan vastzetten", color = NVictColors.Text)
+            }
+
             SectionTitle("Logo")
             Row(verticalAlignment = Alignment.CenterVertically) {
                 EntryIcon(preview, 56.dp)
@@ -176,6 +185,15 @@ fun EditScreen(
                     if (icon.isNotEmpty()) TextButton(onClick = { icon = "" }) { Text("Terug naar de beginletter") }
                 }
             }
+
+            SectionTitle("Notitie")
+            OutlinedTextField(
+                value = note, onValueChange = { note = it },
+                label = { Text("Bijvoorbeeld de herstelcodes van deze dienst") },
+                minLines = 2, maxLines = 8,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Text("De notitie staat versleuteld in de kluis, net als de codes.", color = NVictColors.TextMuted, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
 
             Gap(12.dp)
             TextButton(onClick = { advanced = !advanced }) { Text(if (advanced) "Geavanceerd verbergen" else "Geavanceerd") }
@@ -223,23 +241,13 @@ fun EditScreen(
     }
 
     if (groupPicker) {
-        AlertDialog(
-            onDismissRequest = { groupPicker = false },
-            title = { Text("Groep") },
-            text = {
-                Column(Modifier.verticalScroll(rememberScrollState())) {
-                    PickRow("Geen groep", groupId.isEmpty() || groups.none { it.id == groupId }) { groupId = ""; groupPicker = false }
-                    groups.forEach { g -> PickRow(g.name, g.id == groupId) { groupId = g.id; groupPicker = false } }
-                    PickRow("Nieuwe groep…", false, NVictColors.Cyan) { groupPicker = false; newGroup = true }
-                }
-            },
-            confirmButton = {},
-            dismissButton = { TextButton(onClick = { groupPicker = false }) { Text("Annuleren") } }
+        GroupPickDialog(
+            groups = groups,
+            current = groupId,
+            onPick = { picked -> groupId = picked; groupPicker = false },
+            onNewGroup = onNewGroup,
+            onCancel = { groupPicker = false }
         )
-    }
-
-    if (newGroup) {
-        NameDialog("Nieuwe groep", "", "Toevoegen", onConfirm = { name -> groupId = onNewGroup(name); newGroup = false }, onCancel = { newGroup = false })
     }
 
     if (symbolPicker) {
@@ -264,16 +272,5 @@ fun EditScreen(
             confirmButton = {},
             dismissButton = { TextButton(onClick = { symbolPicker = false }) { Text("Annuleren") } }
         )
-    }
-}
-
-@Composable
-private fun PickRow(text: String, selected: Boolean, color: Color = NVictColors.Text, onClick: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick).padding(vertical = 12.dp, horizontal = 4.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(text, color = if (selected) NVictColors.Cyan else color, modifier = Modifier.weight(1f))
-        if (selected) Icon(Icons.Filled.Check, contentDescription = null, tint = NVictColors.Cyan, modifier = Modifier.size(18.dp))
     }
 }

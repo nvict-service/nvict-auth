@@ -63,6 +63,25 @@ synchroniseren via de eigen NAS (alleen thuisnetwerk/VPN). Gestart 06-12-2026.
   `methode\npad\ntijd\nsha256(body)` in `X-NVA-Sign`, tijd in `X-NVA-Time` (max. 5 min verschil).
 - Logo per code: beginletter (standaard), symbool (`e:<emoji>`) of eigen afbeelding (`i:<base64 webp 96 px>`), in de kluis.
 
+## Uitbreidingen v1.0.3 (06-12-2026, keuze Neil uit een lijst; alles behalve "codes verborgen tot je tikt")
+
+- **Kern:** `Entry.favorite/sort/note/trashedAt`, `Group.color` (ARGB als Long); `VaultJson.VERSION` = 2 (versie 1 blijft
+  leesbaar). `Vault.ordered(list, custom)` (vastgezet eerst, dan naam of eigen volgorde), `trash/restore/purge`
+  (`TRASH_DAYS` = 30, opruimen bij het openen), `setFavorite`, `moveToGroup`, `reorder(ids)` (de codes van een tabblad
+  wisselen onderling van plek; de rest blijft staan). `SyncResult.clockOffsetMs` uit de `Date`-kop van het antwoord van de
+  NAS (dus geen wijziging aan `server.py`). Tests `VaultFeaturesTest` (in `SyncTest.kt`).
+- **Lijst (`ui/ListScreen.kt`, `ListActions`):** vegen naar links = bewerken, naar rechts = naar groep
+  (`SwipeToDismissBox`, schuift altijd terug); lang drukken = menu (bewerken, vastzetten, naar groep, notitie, QR-code
+  tonen, selecteren, verwijderen = prullenbak); selecteren (`Mode.SELECT`: alles, naar groep, vastzetten, verwijderen);
+  volgorde wijzigen (`Mode.REORDER`, `ReorderList`: greepje of pijltjes, zonder automatisch scrollen); menu Op naam /
+  Eigen volgorde (`sort_custom`, per toestel); volgende code in de laatste 5 seconden; streep en tabblad in de
+  groepskleur; meldingen boven de lijst (klok wijkt ≥ 30 s af van de NAS; codes die nog niet in een back-upbestand staan,
+  `backed_up_ids` in de instellingen van het toestel). Het open tabblad wordt in `OpenRoot` bewaard.
+- **Overig:** `ui/TrashScreen.kt`; kleur per groep in `GroupsScreen` (`GROUP_COLORS`); notitie en vastzetten in
+  `EditScreen`; `Qr.kt` (QR-code tonen van een code, QR-code uit een afbeelding lezen, ZXing); kluis wissen na
+  `WIPE_AFTER_CODES` (10) foute codes (`wipe_after`/`failed_codes`; alleen aan te zetten met NAS-sync; `AuthViewModel.wipe`).
+- **Niet op een toestel getest bij oplevering:** vegen, slepen, selecteren, QR uit afbeelding, wissen na foute codes.
+
 ## Plan
 
 1. **Fase 1 (v1.0.1, 06-12-2026):** Android-app zoals hierboven. Gebouwd, niet op een toestel getest bij oplevering.

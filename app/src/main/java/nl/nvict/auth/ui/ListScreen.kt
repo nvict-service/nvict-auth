@@ -1,9 +1,11 @@
 package nl.nvict.auth.ui
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,6 +15,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -20,28 +23,45 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -50,47 +70,82 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import kotlinx.coroutines.delay
+import nl.nvict.auth.AuthViewModel
+import nl.nvict.auth.Qr
 import nl.nvict.auth.core.Entry
+import nl.nvict.auth.core.Group
+import nl.nvict.auth.core.OtpAuth
 import nl.nvict.auth.core.Totp
 import nl.nvict.auth.core.Vault
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /** Tabblad "Alle" en "Zonder groep"; de andere tabbladen hebben het id van de groep als sleutel. */
 private const val TAB_ALL = ""
 private const val TAB_NONE = "-"
 
-/** Hoofdscherm: de codes, per groep, met zoeken. Tikken op een code kopieert hem. */
+private enum class Mode { NORMAL, SELECT, REORDER }
+
+private val StarYellow = Color(0xFFFFC94D)
+
+/** Wat het hoofdscherm kan laten doen. */
+class ListActions(
+    val copy: (String) -> Unit,
+    val edit: (Entry) -> Unit,
+    val trash: (Set<String>) -> Unit,
+    val favorite: (Set<String>, Boolean) -> Unit,
+    val move: (Set<String>, String) -> Unit,
+    val newGroup: (String) -> String,
+    val reorder: (List<String>) -> Unit,
+    val sortCustom: (Boolean) -> Unit,
+    val scan: () -> Unit,
+    val scanImage: () -> Unit,
+    val manual: () -> Unit,
+    val importFile: () -> Unit,
+    val groups: () -> Unit,
+    val trashScreen: () -> Unit,
+    val settings: () -> Unit,
+    val lock: () -> Unit
+)
+
+/**
+ * Hoofdscherm: de codes per groep, met zoeken. Tikken kopieert, vegen naar links = bewerken, naar rechts =
+ * naar een groep, lang drukken = menu. Vanuit het menu: meerdere codes selecteren en de volgorde wijzigen.
+ */
 @Composable
-fun ListScreen(
-    vault: Vault,
-    onCopy: (String) -> Unit,
-    onEdit: (Entry) -> Unit,
-    onDelete: (Entry) -> Unit,
-    onScan: () -> Unit,
-    onManual: () -> Unit,
-    onImport: () -> Unit,
-    onGroups: () -> Unit,
-    onSettings: () -> Unit,
-    onLock: () -> Unit
-) {
-    var tab by rememberSaveable { mutableStateOf(TAB_ALL) }
+fun ListScreen(state: AuthViewModel.UiState, actions: ListActions, openTab: String, onTab: (String) -> Unit) {
+    val vault = state.vault
+    // Het open tabblad wordt hoger bewaard, zodat het blijft staan na het bewerken of scannen van een code
+    var tab = openTab
     var searching by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
+    var mode by remember { mutableStateOf(Mode.NORMAL) }
+    var selected by remember { mutableStateOf(setOf<String>()) }
     var menu by remember { mutableStateOf(false) }
     var adding by remember { mutableStateOf(false) }
-    var deleting by remember { mutableStateOf<Entry?>(null) }
+    var moving by remember { mutableStateOf<Set<String>?>(null) }
+    var showQr by remember { mutableStateOf<Entry?>(null) }
+    var showNote by remember { mutableStateOf<Entry?>(null) }
+    var hideBackupHint by rememberSaveable { mutableStateOf(false) }
 
     val groups = vault.visibleGroups
     val ungrouped = vault.ungrouped
     // Groep intussen verwijderd: terug naar Alle
     if (tab != TAB_ALL && tab != TAB_NONE && groups.none { it.id == tab }) tab = TAB_ALL
     if (tab == TAB_NONE && (ungrouped.isEmpty() || groups.isEmpty())) tab = TAB_ALL
+    if (tab != openTab) LaunchedEffect(tab) { onTab(tab) }
 
     val inTab = when (tab) {
         TAB_ALL -> vault.visible
@@ -98,7 +153,10 @@ fun ListScreen(
         else -> vault.inGroup(tab)
     }
     // Zoeken gaat altijd over alle codes, niet alleen het open tabblad
-    val shown = if (searching && query.isNotBlank()) vault.search(query) else inTab
+    val shown = vault.ordered(if (searching && query.isNotBlank()) vault.search(query) else inTab, state.sortCustom)
+    // Codes die intussen weg zijn (ander toestel, prullenbak) vallen uit de selectie
+    val visibleIds = vault.visible.map { it.id }.toSet()
+    if (selected.any { it !in visibleIds }) selected = selected.filter { it in visibleIds }.toSet()
 
     val now by produceState(System.currentTimeMillis()) {
         while (true) {
@@ -109,78 +167,178 @@ fun ListScreen(
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
-            AppHeader("NVict Auth") {
-                IconButton(onClick = { searching = !searching; if (!searching) query = "" }) {
-                    Icon(if (searching) Icons.Filled.Close else Icons.Filled.Search, contentDescription = "Zoeken", tint = NVictColors.Text)
-                }
-                IconButton(onClick = onLock) {
-                    Icon(Icons.Filled.Lock, contentDescription = "Vergrendelen", tint = NVictColors.Text)
-                }
-                Box {
-                    IconButton(onClick = { menu = true }) {
-                        Icon(Icons.Filled.MoreVert, contentDescription = "Menu", tint = NVictColors.Text)
+            when (mode) {
+                Mode.SELECT -> {
+                    AppHeader(if (selected.size == 1) "1 geselecteerd" else "${selected.size} geselecteerd", onBack = { mode = Mode.NORMAL; selected = emptySet() })
+                    Row(
+                        Modifier.fillMaxWidth().background(NVictColors.Header).horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        val any = selected.isNotEmpty()
+                        TextButton(onClick = { selected = if (selected.size == shown.size) emptySet() else shown.map { it.id }.toSet() }) {
+                            Text(if (selected.size == shown.size && any) "Niets" else "Alles")
+                        }
+                        TextButton(onClick = { moving = selected }, enabled = any) { Text("Naar groep") }
+                        val allFavorite = any && shown.filter { it.id in selected }.all { it.favorite }
+                        TextButton(onClick = { actions.favorite(selected, !allFavorite) }, enabled = any) {
+                            Text(if (allFavorite) "Losmaken" else "Vastzetten")
+                        }
+                        TextButton(onClick = { actions.trash(selected); selected = emptySet(); mode = Mode.NORMAL }, enabled = any) {
+                            Text("Verwijderen", color = if (any) NVictColors.Overdue else NVictColors.TextMuted)
+                        }
                     }
-                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        DropdownMenuItem(text = { Text("Groepen") }, onClick = { menu = false; onGroups() })
-                        DropdownMenuItem(text = { Text("Instellingen") }, onClick = { menu = false; onSettings() })
+                }
+                Mode.REORDER -> Unit // de kop staat bij de lijst zelf, die de nieuwe volgorde kent
+                Mode.NORMAL -> {
+                    AppHeader("NVict Auth") {
+                        IconButton(onClick = { searching = !searching; if (!searching) query = "" }) {
+                            Icon(if (searching) Icons.Filled.Close else Icons.Filled.Search, contentDescription = "Zoeken", tint = NVictColors.Text)
+                        }
+                        IconButton(onClick = actions.lock) {
+                            Icon(Icons.Filled.Lock, contentDescription = "Vergrendelen", tint = NVictColors.Text)
+                        }
+                        Box {
+                            IconButton(onClick = { menu = true }) {
+                                Icon(Icons.Filled.MoreVert, contentDescription = "Menu", tint = NVictColors.Text)
+                            }
+                            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                                DropdownMenuItem(
+                                    text = { Text("Op naam") },
+                                    trailingIcon = { if (!state.sortCustom) Icon(Icons.Filled.Check, contentDescription = null) },
+                                    onClick = { menu = false; actions.sortCustom(false) }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Eigen volgorde") },
+                                    trailingIcon = { if (state.sortCustom) Icon(Icons.Filled.Check, contentDescription = null) },
+                                    onClick = { menu = false; actions.sortCustom(true) }
+                                )
+                                DropdownMenuItem(text = { Text("Volgorde wijzigen") }, enabled = shown.size > 1, onClick = {
+                                    menu = false
+                                    searching = false
+                                    query = ""
+                                    mode = Mode.REORDER
+                                })
+                                HorizontalDivider()
+                                DropdownMenuItem(text = { Text("Selecteren") }, enabled = shown.isNotEmpty(), onClick = { menu = false; mode = Mode.SELECT })
+                                DropdownMenuItem(text = { Text("Groepen") }, onClick = { menu = false; actions.groups() })
+                                val inTrash = vault.trashed.size
+                                DropdownMenuItem(text = { Text(if (inTrash > 0) "Prullenbak ($inTrash)" else "Prullenbak") }, onClick = { menu = false; actions.trashScreen() })
+                                DropdownMenuItem(text = { Text("Instellingen") }, onClick = { menu = false; actions.settings() })
+                            }
+                        }
                     }
                 }
             }
-            if (searching) {
-                val focus = remember { FocusRequester() }
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { query = it },
-                    label = { Text("Zoeken in alle codes") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp).focusRequester(focus)
+
+            if (mode == Mode.REORDER) {
+                // Zoeken staat uit in deze stand, dus dit is het open tabblad in de eigen volgorde
+                ReorderList(
+                    initial = vault.ordered(inTab, true),
+                    onSave = { ids -> actions.reorder(ids); mode = Mode.NORMAL },
+                    onCancel = { mode = Mode.NORMAL }
                 )
-                LaunchedEffect(Unit) { focus.requestFocus() }
-            } else if (groups.isNotEmpty()) {
-                Row(Modifier.fillMaxWidth().background(NVictColors.Header).horizontalScroll(rememberScrollState())) {
-                    GroupTab("Alle", vault.visible.size, tab == TAB_ALL) { tab = TAB_ALL }
-                    groups.forEach { g -> GroupTab(g.name, vault.inGroup(g.id).size, tab == g.id) { tab = g.id } }
-                    if (ungrouped.isNotEmpty()) GroupTab("Zonder groep", ungrouped.size, tab == TAB_NONE) { tab = TAB_NONE }
-                }
-            }
-            if (shown.isEmpty()) {
-                Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
-                    Text(
-                        when {
-                            searching && query.isNotBlank() -> "Niets gevonden"
-                            vault.visible.isEmpty() -> "Nog geen codes.\nTik op + om er een toe te voegen."
-                            else -> "Geen codes in deze groep"
-                        },
-                        color = NVictColors.TextSecondary,
-                        textAlign = TextAlign.Center
-                    )
-                }
             } else {
-                LazyColumn(
-                    Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 96.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    items(shown, key = { it.id }) { entry ->
-                        EntryRow(
-                            entry = entry,
-                            // De groepsnaam alleen tonen waar codes uit meer groepen door elkaar staan
-                            groupName = if (tab == TAB_ALL || searching) vault.group(entry.groupId)?.name else null,
-                            now = now,
-                            onCopy = onCopy,
-                            onEdit = { onEdit(entry) },
-                            onDelete = { deleting = entry }
+                if (searching && mode == Mode.NORMAL) {
+                    val focus = remember { FocusRequester() }
+                    OutlinedTextField(
+                        value = query,
+                        onValueChange = { query = it },
+                        label = { Text("Zoeken in alle codes") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp).focusRequester(focus)
+                    )
+                    LaunchedEffect(Unit) { focus.requestFocus() }
+                } else if (groups.isNotEmpty()) {
+                    Row(Modifier.fillMaxWidth().background(NVictColors.Header).horizontalScroll(rememberScrollState())) {
+                        GroupTab("Alle", vault.visible.size, tab == TAB_ALL, NVictColors.Purple) { onTab(TAB_ALL) }
+                        groups.forEach { g ->
+                            GroupTab(g.name, vault.inGroup(g.id).size, tab == g.id, groupColor(g) ?: NVictColors.Purple) { onTab(g.id) }
+                        }
+                        if (ungrouped.isNotEmpty()) GroupTab("Zonder groep", ungrouped.size, tab == TAB_NONE, NVictColors.Purple) { onTab(TAB_NONE) }
+                    }
+                }
+
+                if (mode == Mode.NORMAL && !searching) {
+                    if (state.clockOffset != 0L) {
+                        Notice(
+                            text = "De klok van je telefoon loopt ${abs(state.clockOffset)} seconden " +
+                                (if (state.clockOffset > 0) "achter" else "voor") +
+                                " op de NAS. Codes kunnen daardoor geweigerd worden. Zet de tijd van je telefoon op automatisch.",
+                            warn = true
                         )
+                    }
+                    val missing = state.notBackedUp
+                    if (missing > 0 && !hideBackupHint) {
+                        Notice(
+                            text = when {
+                                state.backedUp == null -> "Je hebt nog geen back-upbestand gemaakt."
+                                missing == 1 -> "1 code staat nog niet in een back-upbestand."
+                                else -> "$missing codes staan nog niet in een back-upbestand."
+                            },
+                            warn = false,
+                            action = "Back-up maken",
+                            onAction = actions.settings,
+                            onLater = { hideBackupHint = true }
+                        )
+                    }
+                }
+
+                if (shown.isEmpty()) {
+                    Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
+                        Text(
+                            when {
+                                searching && query.isNotBlank() -> "Niets gevonden"
+                                vault.visible.isEmpty() -> "Nog geen codes.\nTik op + om er een toe te voegen."
+                                else -> "Geen codes in deze groep"
+                            },
+                            color = NVictColors.TextSecondary,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                } else {
+                    LazyColumn(
+                        Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 96.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(shown, key = { it.id }) { entry ->
+                            val group = vault.group(entry.groupId)
+                            // De groepsnaam alleen tonen waar codes uit meer groepen door elkaar staan
+                            val groupName = if (tab == TAB_ALL || searching) group?.name else null
+                            if (mode == Mode.SELECT) {
+                                val checked = entry.id in selected
+                                EntryCard(
+                                    entry = entry, groupName = groupName, stripe = group?.let { groupColor(it) }, now = now,
+                                    leading = { Checkbox(checked = checked, onCheckedChange = null, modifier = Modifier.padding(end = 10.dp)) },
+                                    onClick = { selected = if (checked) selected - entry.id else selected + entry.id },
+                                    onLongClick = null
+                                )
+                            } else {
+                                SwipeEntry(
+                                    entry = entry, groupName = groupName, stripe = group?.let { groupColor(it) }, now = now,
+                                    onCopy = actions.copy,
+                                    onEdit = { actions.edit(entry) },
+                                    onMove = { moving = setOf(entry.id) },
+                                    onFavorite = { actions.favorite(setOf(entry.id), !entry.favorite) },
+                                    onQr = { showQr = entry },
+                                    onNote = { showNote = entry },
+                                    onSelect = { mode = Mode.SELECT; selected = setOf(entry.id) },
+                                    onTrash = { actions.trash(setOf(entry.id)) }
+                                )
+                            }
+                        }
                     }
                 }
             }
         }
-        FloatingActionButton(
-            onClick = { adding = true },
-            containerColor = NVictColors.Cyan,
-            contentColor = NVictColors.Header,
-            modifier = Modifier.align(Alignment.BottomEnd).padding(20.dp)
-        ) { Icon(Icons.Filled.Add, contentDescription = "Code toevoegen") }
+        if (mode == Mode.NORMAL) {
+            FloatingActionButton(
+                onClick = { adding = true },
+                containerColor = NVictColors.Cyan,
+                contentColor = NVictColors.Header,
+                modifier = Modifier.align(Alignment.BottomEnd).padding(20.dp)
+            ) { Icon(Icons.Filled.Add, contentDescription = "Code toevoegen") }
+        }
     }
 
     if (adding) {
@@ -189,9 +347,10 @@ fun ListScreen(
             title = { Text("Code toevoegen") },
             text = {
                 Column {
-                    AddOption("QR-code scannen", "De QR-code die je bij het instellen van tweestapsverificatie krijgt") { adding = false; onScan() }
-                    AddOption("Handmatig invoeren", "De sleutel overtypen of plakken") { adding = false; onManual() }
-                    AddOption("Importeren uit bestand", "Een back-up van NVict Auth of een tekstbestand met otpauth-regels") { adding = false; onImport() }
+                    AddOption("QR-code scannen", "Met de camera") { adding = false; actions.scan() }
+                    AddOption("QR-code uit een afbeelding", "Een schermafbeelding of foto uit je galerij") { adding = false; actions.scanImage() }
+                    AddOption("Handmatig invoeren", "De sleutel overtypen of plakken") { adding = false; actions.manual() }
+                    AddOption("Importeren uit bestand", "Een back-up van NVict Auth of een tekstbestand met otpauth-regels") { adding = false; actions.importFile() }
                 }
             },
             confirmButton = {},
@@ -199,26 +358,79 @@ fun ListScreen(
         )
     }
 
-    deleting?.let { entry ->
+    moving?.let { ids ->
+        GroupPickDialog(
+            groups = groups,
+            current = if (ids.size == 1) vault.visible.firstOrNull { it.id in ids }?.groupId else null,
+            onPick = { groupId ->
+                actions.move(ids, groupId)
+                moving = null
+                if (mode == Mode.SELECT) {
+                    mode = Mode.NORMAL
+                    selected = emptySet()
+                }
+            },
+            onNewGroup = actions.newGroup,
+            onCancel = { moving = null }
+        )
+    }
+
+    showQr?.let { entry ->
+        val bitmap = remember(entry.id) { Qr.encode(OtpAuth.toUri(entry)) }
         AlertDialog(
-            onDismissRequest = { deleting = null },
-            title = { Text("Code verwijderen?") },
+            onDismissRequest = { showQr = null },
+            title = { Text(entry.title) },
             text = {
-                Text(
-                    "\"${entry.title}\" wordt verwijderd. Zonder deze code kun je bij die dienst niet meer inloggen, " +
-                        "tenzij je daar eerst de tweestapsverificatie uitzet of opnieuw instelt."
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Image(bitmap.asImageBitmap(), contentDescription = "QR-code", modifier = Modifier.size(240.dp).clip(RoundedCornerShape(8.dp)))
+                    Text(
+                        "Scan deze code met het andere toestel of de andere app. Wie deze code scant kan dezelfde inlogcodes maken: " +
+                            "laat hem aan niemand zien.",
+                        color = NVictColors.TextSecondary, fontSize = 13.sp
+                    )
+                }
             },
-            confirmButton = {
-                TextButton(onClick = { deleting = null; onDelete(entry) }) { Text("Verwijderen", color = NVictColors.Overdue) }
+            confirmButton = { TextButton(onClick = { showQr = null }) { Text("Sluiten") } }
+        )
+    }
+
+    showNote?.let { entry ->
+        AlertDialog(
+            onDismissRequest = { showNote = null },
+            title = { Text(entry.title) },
+            text = {
+                SelectionContainer {
+                    Text(entry.note, color = NVictColors.Text, modifier = Modifier.verticalScroll(rememberScrollState()))
+                }
             },
-            dismissButton = { TextButton(onClick = { deleting = null }) { Text("Annuleren") } }
+            confirmButton = { TextButton(onClick = { showNote = null }) { Text("Sluiten") } },
+            dismissButton = { TextButton(onClick = { showNote = null; actions.copy(entry.note) }) { Text("Kopiëren") } }
         )
     }
 }
 
+/** Kleur van een groep, of null als er geen gekozen is. */
+fun groupColor(group: Group): Color? = if (group.color == 0L) null else Color(group.color.toInt())
+
+/** Melding boven de lijst (klok wijkt af, back-up ontbreekt). */
 @Composable
-private fun GroupTab(name: String, count: Int, selected: Boolean, onClick: () -> Unit) {
+private fun Notice(text: String, warn: Boolean, action: String? = null, onAction: () -> Unit = {}, onLater: (() -> Unit)? = null) {
+    Column(
+        Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp).clip(RoundedCornerShape(12.dp))
+            .background(if (warn) Color(0xFF4A1F1F) else Color(0xFF26263A)).padding(start = 14.dp, end = 6.dp, top = 10.dp, bottom = if (action == null) 10.dp else 0.dp)
+    ) {
+        Text(text, color = if (warn) Color(0xFFFFDAD6) else NVictColors.Text, fontSize = 13.sp, modifier = Modifier.padding(end = 8.dp))
+        if (action != null) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                if (onLater != null) TextButton(onClick = onLater) { Text("Later", color = NVictColors.TextSecondary) }
+                TextButton(onClick = onAction) { Text(action) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GroupTab(name: String, count: Int, selected: Boolean, color: Color, onClick: () -> Unit) {
     Column(
         Modifier.clickable(onClick = onClick).padding(horizontal = 14.dp),
         horizontalAlignment = Alignment.CenterHorizontally
@@ -233,10 +445,7 @@ private fun GroupTab(name: String, count: Int, selected: Boolean, onClick: () ->
             )
             Text(" $count", color = NVictColors.TextMuted, fontSize = 12.sp)
         }
-        Box(
-            Modifier.width(36.dp).height(3.dp)
-                .background(if (selected) NVictColors.Purple else Color.Transparent, RoundedCornerShape(2.dp))
-        )
+        Box(Modifier.width(36.dp).height(3.dp).background(if (selected) color else Color.Transparent, RoundedCornerShape(2.dp)))
     }
 }
 
@@ -248,40 +457,160 @@ private fun AddOption(title: String, text: String, onClick: () -> Unit) {
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
+/** Groep kiezen voor één of meer codes; [current] = de groep die nu aangevinkt staat (null = geen vinkje). */
 @Composable
-private fun EntryRow(
+fun GroupPickDialog(groups: List<Group>, current: String?, onPick: (String) -> Unit, onNewGroup: (String) -> String, onCancel: () -> Unit) {
+    var naming by remember { mutableStateOf(false) }
+    if (naming) {
+        NameDialog("Nieuwe groep", "", "Toevoegen", onConfirm = { name -> onPick(onNewGroup(name)) }, onCancel = { naming = false })
+        return
+    }
+    AlertDialog(
+        onDismissRequest = onCancel,
+        title = { Text("Naar groep") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                PickRow("Geen groep", current != null && groups.none { it.id == current }) { onPick("") }
+                groups.forEach { g -> PickRow(g.name, g.id == current, dot = groupColor(g)) { onPick(g.id) } }
+                PickRow("Nieuwe groep…", false, NVictColors.Cyan) { naming = true }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onCancel) { Text("Annuleren") } }
+    )
+}
+
+@Composable
+fun PickRow(text: String, selected: Boolean, color: Color = NVictColors.Text, dot: Color? = null, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick).padding(vertical = 12.dp, horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (dot != null) {
+            Box(Modifier.size(10.dp).background(dot, RoundedCornerShape(5.dp)))
+            GapW(10.dp)
+        }
+        Text(text, color = if (selected) NVictColors.Cyan else color, modifier = Modifier.weight(1f))
+        if (selected) Icon(Icons.Filled.Check, contentDescription = null, tint = NVictColors.Cyan, modifier = Modifier.size(18.dp))
+    }
+}
+
+/** Een code in de lijst met vegen (links = bewerken, rechts = naar groep) en het menu bij lang drukken. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SwipeEntry(
     entry: Entry,
     groupName: String?,
+    stripe: Color?,
     now: Long,
     onCopy: (String) -> Unit,
     onEdit: () -> Unit,
-    onDelete: () -> Unit
+    onMove: () -> Unit,
+    onFavorite: () -> Unit,
+    onQr: () -> Unit,
+    onNote: () -> Unit,
+    onSelect: () -> Unit,
+    onTrash: () -> Unit
 ) {
     var menu by remember { mutableStateOf(false) }
+    val edit by rememberUpdatedState(onEdit)
+    val move by rememberUpdatedState(onMove)
+    // De regel schuift altijd terug; het vegen zelf is de opdracht
+    val swipe = rememberSwipeToDismissBoxState(confirmValueChange = { value ->
+        when (value) {
+            SwipeToDismissBoxValue.EndToStart -> edit()
+            SwipeToDismissBoxValue.StartToEnd -> move()
+            SwipeToDismissBoxValue.Settled -> Unit
+        }
+        false
+    })
+    Box {
+        SwipeToDismissBox(
+            state = swipe,
+            backgroundContent = {
+                val toEdit = swipe.dismissDirection == SwipeToDismissBoxValue.EndToStart
+                val toMove = swipe.dismissDirection == SwipeToDismissBoxValue.StartToEnd
+                Box(
+                    Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp))
+                        .background(if (toEdit) NVictColors.CyanDark else if (toMove) NVictColors.LogoPurple else Color.Transparent)
+                        .padding(horizontal = 20.dp),
+                    contentAlignment = if (toEdit) Alignment.CenterEnd else Alignment.CenterStart
+                ) {
+                    if (toEdit) Text("Bewerken", color = NVictColors.Header, fontWeight = FontWeight.SemiBold)
+                    if (toMove) Text("Naar groep", color = Color.White, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        ) {
+            EntryCard(
+                entry = entry, groupName = groupName, stripe = stripe, now = now, leading = null,
+                onClick = { onCopy(entry.codeAt(System.currentTimeMillis())) },
+                onLongClick = { menu = true }
+            )
+        }
+        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            DropdownMenuItem(text = { Text("Bewerken") }, onClick = { menu = false; onEdit() })
+            DropdownMenuItem(text = { Text(if (entry.favorite) "Losmaken" else "Bovenaan vastzetten") }, onClick = { menu = false; onFavorite() })
+            DropdownMenuItem(text = { Text("Naar groep") }, onClick = { menu = false; onMove() })
+            if (entry.note.isNotBlank()) DropdownMenuItem(text = { Text("Notitie tonen") }, onClick = { menu = false; onNote() })
+            DropdownMenuItem(text = { Text("QR-code tonen") }, onClick = { menu = false; onQr() })
+            DropdownMenuItem(text = { Text("Selecteren") }, onClick = { menu = false; onSelect() })
+            DropdownMenuItem(text = { Text("Verwijderen", color = NVictColors.Overdue) }, onClick = { menu = false; onTrash() })
+        }
+    }
+}
+
+/** De regel van één code: logo, naam, code met aftelling. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun EntryCard(
+    entry: Entry,
+    groupName: String?,
+    stripe: Color?,
+    now: Long,
+    leading: (@Composable () -> Unit)?,
+    onClick: () -> Unit,
+    onLongClick: (() -> Unit)?
+) {
     val counter = Totp.counter(now, entry.period)
     val code = remember(entry.secret, entry.digits, entry.period, entry.algorithm, counter) { entry.codeAt(now) }
     val left = Totp.secondsLeft(now, entry.period)
     val ending = left <= 5
-    Box {
-        Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(NVictColors.Surface)
-                .combinedClickable(onClick = { onCopy(code) }, onLongClick = { menu = true })
-                .padding(horizontal = 12.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            EntryIcon(entry, 42.dp)
-            GapW(12.dp)
-            Column(Modifier.weight(1f)) {
-                Text(entry.title, color = Color.White, fontWeight = FontWeight.Medium, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (entry.issuer.isNotBlank() && entry.account.isNotBlank()) {
-                    Text(entry.account, color = NVictColors.TextSecondary, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                if (groupName != null) {
-                    Text(groupName, color = NVictColors.Purple, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    // In de laatste seconden staat de volgende code er alvast bij
+    val next = remember(entry.secret, entry.digits, entry.period, entry.algorithm, counter, ending) {
+        if (ending) entry.codeAt(now + entry.period * 1000L) else ""
+    }
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(NVictColors.Surface)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .padding(start = if (stripe != null) 0.dp else 12.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (stripe != null) {
+            Box(Modifier.width(4.dp).height(42.dp).background(stripe, RoundedCornerShape(topEnd = 3.dp, bottomEnd = 3.dp)))
+            GapW(8.dp)
+        }
+        if (leading != null) leading()
+        EntryIcon(entry, 42.dp)
+        GapW(12.dp)
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    entry.title, color = Color.White, fontWeight = FontWeight.Medium, fontSize = 16.sp, maxLines = 1,
+                    overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false)
+                )
+                if (entry.favorite) {
+                    Icon(Icons.Filled.Star, contentDescription = "Vastgezet", tint = StarYellow, modifier = Modifier.padding(start = 4.dp).size(14.dp))
                 }
             }
-            GapW(8.dp)
+            if (entry.issuer.isNotBlank() && entry.account.isNotBlank()) {
+                Text(entry.account, color = NVictColors.TextSecondary, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            if (groupName != null) {
+                Text(groupName, color = stripe ?: NVictColors.Purple, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        GapW(8.dp)
+        Column(horizontalAlignment = Alignment.End) {
             Text(
                 Totp.spaced(code),
                 color = if (ending) NVictColors.Overdue else NVictColors.Cyan,
@@ -290,21 +619,98 @@ private fun EntryRow(
                 fontSize = 22.sp,
                 maxLines = 1
             )
-            GapW(10.dp)
-            Box(Modifier.size(30.dp), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(
-                    progress = { left / entry.period.coerceAtLeast(1).toFloat() },
-                    modifier = Modifier.size(30.dp),
-                    color = if (ending) NVictColors.Overdue else NVictColors.Purple,
-                    strokeWidth = 3.dp,
-                    trackColor = Color(0xFF2E2E40)
-                )
-                Text("$left", color = NVictColors.TextSecondary, fontSize = 10.sp)
+            if (next.isNotEmpty()) {
+                Text("straks ${Totp.spaced(next)}", color = NVictColors.TextSecondary, fontFamily = FontFamily.Monospace, fontSize = 11.sp, maxLines = 1)
             }
         }
-        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-            DropdownMenuItem(text = { Text("Bewerken") }, onClick = { menu = false; onEdit() })
-            DropdownMenuItem(text = { Text("Verwijderen", color = NVictColors.Overdue) }, onClick = { menu = false; onDelete() })
+        GapW(10.dp)
+        Box(Modifier.size(30.dp), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator(
+                progress = { left / entry.period.coerceAtLeast(1).toFloat() },
+                modifier = Modifier.size(30.dp),
+                color = if (ending) NVictColors.Overdue else NVictColors.Purple,
+                strokeWidth = 3.dp,
+                trackColor = Color(0xFF2E2E40)
+            )
+            Text("$left", color = NVictColors.TextSecondary, fontSize = 10.sp)
         }
+    }
+}
+
+/**
+ * Volgorde wijzigen: een regel verslepen aan het greepje rechts, of met de pijltjes. Er wordt nog niet
+ * vanzelf gescrold tijdens het slepen; over een grote afstand gaat het in stappen of met de pijltjes.
+ */
+@Composable
+private fun ReorderList(initial: List<Entry>, onSave: (List<String>) -> Unit, onCancel: () -> Unit) {
+    val items = remember { mutableStateListOf<Entry>().apply { addAll(initial) } }
+    var dragging by remember { mutableStateOf<String?>(null) }
+    var offset by remember { mutableFloatStateOf(0f) }
+    val rowHeight = 60.dp
+    val rowPx = with(LocalDensity.current) { rowHeight.toPx() }
+
+    fun move(id: String, by: Int): Boolean {
+        val from = items.indexOfFirst { it.id == id }
+        val to = from + by
+        if (from < 0 || to < 0 || to > items.lastIndex) return false
+        items.add(to, items.removeAt(from))
+        return true
+    }
+
+    AppHeader("Volgorde wijzigen", onBack = onCancel) {
+        IconButton(onClick = { onSave(items.map { it.id }) }) {
+            Icon(Icons.Filled.Check, contentDescription = "Opslaan", tint = NVictColors.Cyan)
+        }
+    }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp).padding(top = 6.dp, bottom = 32.dp)) {
+        items.forEachIndexed { index, entry ->
+            key(entry.id) {
+                val active = dragging == entry.id
+                Row(
+                    Modifier.fillMaxWidth().height(rowHeight).zIndex(if (active) 1f else 0f)
+                        .offset { IntOffset(0, if (active) offset.roundToInt() else 0) }
+                        .padding(vertical = 3.dp).clip(RoundedCornerShape(12.dp))
+                        .background(if (active) Color(0xFF2E2E46) else NVictColors.Surface).padding(start = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    EntryIcon(entry, 34.dp)
+                    GapW(12.dp)
+                    Column(Modifier.weight(1f)) {
+                        Text(entry.title, color = Color.White, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (entry.issuer.isNotBlank() && entry.account.isNotBlank()) {
+                            Text(entry.account, color = NVictColors.TextSecondary, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                    if (entry.favorite) Icon(Icons.Filled.Star, contentDescription = null, tint = StarYellow, modifier = Modifier.size(14.dp))
+                    IconButton(onClick = { move(entry.id, -1) }, enabled = index > 0, modifier = Modifier.size(36.dp)) {
+                        Icon(Icons.Filled.KeyboardArrowUp, contentDescription = "Omhoog")
+                    }
+                    IconButton(onClick = { move(entry.id, 1) }, enabled = index < items.lastIndex, modifier = Modifier.size(36.dp)) {
+                        Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "Omlaag")
+                    }
+                    Box(
+                        Modifier.size(width = 44.dp, height = rowHeight).pointerInput(entry.id) {
+                            detectDragGestures(
+                                onDragStart = { dragging = entry.id; offset = 0f },
+                                onDragEnd = { dragging = null; offset = 0f },
+                                onDragCancel = { dragging = null; offset = 0f },
+                                onDrag = { change, amount ->
+                                    change.consume()
+                                    offset += amount.y
+                                    // Halverwege de volgende regel: van plek wisselen
+                                    if (offset > rowPx / 2 && move(entry.id, 1)) offset -= rowPx
+                                    else if (offset < -rowPx / 2 && move(entry.id, -1)) offset += rowPx
+                                }
+                            )
+                        },
+                        contentAlignment = Alignment.Center
+                    ) { Icon(Icons.Filled.Menu, contentDescription = "Verslepen", tint = NVictColors.TextSecondary) }
+                }
+            }
+        }
+        Text(
+            "Vastgezette codes blijven in de lijst altijd bovenaan staan.",
+            color = NVictColors.TextMuted, fontSize = 12.sp, modifier = Modifier.padding(top = 10.dp, start = 4.dp)
+        )
     }
 }

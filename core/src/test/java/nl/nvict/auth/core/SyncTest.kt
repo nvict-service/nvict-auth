@@ -261,3 +261,94 @@ class SyncTest {
         }
     }
 }
+
+class VaultFeaturesTest {
+    private fun e(id: String, name: String, group: String = "") = Entry(id = id, issuer = name, secret = "JBSWY3DPEHPK3PXP", groupId = group)
+    private val day = 24L * 60 * 60 * 1000
+
+    private fun base(): Vault {
+        var v = Vault()
+        v = v.saveGroup(Group(id = "g", name = "Werk", color = 0xFF00D4F8), 1)
+        listOf(e("d", "Delta", "g"), e("a", "Alfa"), e("c", "Charlie", "g"), e("b", "Bravo")).forEach { v = v.save(it, 1) }
+        return v
+    }
+
+    @Test
+    fun favoritesFirst() {
+        val v = base().setFavorite(setOf("c"), true, 5)
+        assertEquals(listOf("Charlie", "Alfa", "Bravo", "Delta"), v.ordered(v.visible, false).map { it.issuer })
+        assertEquals(5, v.entries.first { it.id == "c" }.updatedAt)
+        assertEquals(1, v.entries.first { it.id == "a" }.updatedAt)
+        assertEquals(listOf("Alfa", "Bravo", "Charlie", "Delta"), v.setFavorite(setOf("c"), false, 6).let { it.ordered(it.visible, false) }.map { it.issuer })
+    }
+
+    @Test
+    fun trashRestoreAndPurge() {
+        val v = base().trash(setOf("a", "b"), 10 * day)
+        assertEquals(listOf("Charlie", "Delta"), v.visible.map { it.issuer })
+        assertEquals(setOf("a", "b"), v.trashed.map { it.id }.toSet())
+        assertEquals("JBSWY3DPEHPK3PXP", v.trashed.first().secret)
+        assertEquals(30, v.daysLeft(v.trashed.first(), 10 * day))
+        assertEquals(1, v.daysLeft(v.trashed.first(), 39 * day + 5))
+        val restored = v.restore(setOf("a"), 12 * day)
+        assertEquals(listOf("Alfa", "Charlie", "Delta"), restored.visible.map { it.issuer })
+        assertTrue(restored.sameContent(restored.purge(39 * day)))
+        val purged = restored.purge(40 * day)
+        assertTrue(purged.trashed.isEmpty())
+        val gone = purged.entries.first { it.id == "b" }
+        assertTrue(gone.deleted)
+        assertEquals("", gone.secret)
+        // Een al gewiste of niet-bestaande code doet niets
+        assertTrue(purged.sameContent(purged.trash(setOf("b", "zzz"), 50 * day)))
+        // Een code uit de prullenbak telt niet als "staat er al in" bij importeren
+        val (again, added) = v.addAll(listOf(e("x", "Alfa")), 11 * day)
+        assertEquals(1, added)
+        assertEquals(3, again.visible.size)
+    }
+
+    @Test
+    fun ownOrder() {
+        val v = base()
+        // Hele lijst omgooien
+        val all = v.reorder(listOf("d", "c", "b", "a"), 20)
+        assertEquals(listOf("Delta", "Charlie", "Bravo", "Alfa"), all.ordered(all.visible, true).map { it.issuer })
+        assertEquals(listOf("Alfa", "Bravo", "Charlie", "Delta"), all.ordered(all.visible, false).map { it.issuer })
+        // Alleen binnen de groep wisselen: de rest blijft op zijn plek
+        val inGroup = all.reorder(listOf("c", "d"), 30)
+        assertEquals(listOf("Charlie", "Delta", "Bravo", "Alfa"), inGroup.ordered(inGroup.visible, true).map { it.issuer })
+        assertEquals(20, inGroup.entries.first { it.id == "a" }.updatedAt)
+        assertEquals(30, inGroup.entries.first { it.id == "c" }.updatedAt)
+        // Eerste keer binnen een tabblad: de anderen krijgen hun plek op naam
+        val first = v.reorder(listOf("d", "c"), 40)
+        assertEquals(listOf("Alfa", "Bravo", "Delta", "Charlie"), first.ordered(first.visible, true).map { it.issuer })
+        // Nieuwe code (nog geen plek) komt achteraan, vastgezet blijft bovenaan
+        val more = first.save(e("z", "Aardvark"), 50).setFavorite(setOf("b"), true, 50)
+        assertEquals(listOf("Bravo", "Alfa", "Delta", "Charlie", "Aardvark"), more.ordered(more.visible, true).map { it.issuer })
+    }
+
+    @Test
+    fun moveNotesAndJson() {
+        var v = base().moveToGroup(setOf("a", "b"), "g", 7)
+        assertEquals(4, v.inGroup("g").size)
+        v = v.save(v.entries.first { it.id == "a" }.copy(note = "herstel: 1234-5678\nregel 2", favorite = true), 8)
+            .reorder(listOf("b", "a"), 9).trash(setOf("d"), 10)
+        val back = VaultJson.decode(VaultJson.encode(v))
+        assertEquals(v, back)
+        assertEquals(0xFF00D4F8, back.group("g")!!.color)
+        assertEquals("herstel: 1234-5678\nregel 2", back.entries.first { it.id == "a" }.note)
+        // Kluis van versie 1 (zonder de nieuwe velden) blijft leesbaar
+        val old = VaultJson.decode("{\"version\":1,\"entries\":[{\"id\":\"q\",\"issuer\":\"Oud\",\"secret\":\"JBSWY3DPEHPK3PXP\"}],\"groups\":[{\"id\":\"h\",\"name\":\"G\"}]}")
+        assertEquals(listOf("Oud"), old.visible.map { it.issuer })
+        assertFalse(old.visible.first().favorite)
+        assertEquals(0, old.group("h")!!.color)
+    }
+
+    @Test
+    fun trashSyncsBetweenDevices() {
+        val phone = base()
+        val pc = base().trash(setOf("a"), 100)
+        val merged = phone.merge(pc)
+        assertEquals(listOf("Bravo", "Charlie", "Delta"), merged.visible.map { it.issuer })
+        assertEquals(listOf("Alfa"), merged.merge(phone).restore(setOf("a"), 200).merge(pc).visible.map { it.issuer }.take(1))
+    }
+}

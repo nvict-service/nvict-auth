@@ -78,6 +78,12 @@ class MainActivity : FragmentActivity() {
         if (uri != null) result?.invoke(IconImages.fromUri(this, uri))
     }
 
+    /** Afbeelding met een QR-code erin (schermafbeelding of foto). */
+    private val qrImagePicker = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        externalOpen = false
+        if (uri != null) vm.scanImage(uri)
+    }
+
     /** Eigen scanscherm (ZXing): de QR-code wordt in de app zelf gelezen. */
     private val qrScanner = registerForActivityResult(ScanContract()) { result ->
         externalOpen = false
@@ -93,6 +99,10 @@ class MainActivity : FragmentActivity() {
         val host = Host(
             version = BuildConfig.VERSION_NAME,
             scanQr = ::scanQr,
+            scanImage = {
+                externalOpen = true
+                qrImagePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+            },
             pickImport = {
                 externalOpen = true
                 importPicker.launch(arrayOf("*/*"))

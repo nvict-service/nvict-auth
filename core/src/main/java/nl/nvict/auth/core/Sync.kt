@@ -124,7 +124,8 @@ object LocalAddress {
     }
 }
 
-class SyncResponse(val code: Int, val body: String)
+/** [serverTime]: tijd van de NAS volgens het antwoord (ms; 0 = onbekend). */
+class SyncResponse(val code: Int, val body: String, val serverTime: Long = 0)
 
 /** De verbinding met de NAS; los van [SyncClient] zodat die zonder netwerk te testen is. */
 interface SyncTransport {
@@ -159,7 +160,7 @@ class HttpTransport(baseUrl: String, private val connectMs: Int = 3000, private 
                 val code = conn.responseCode
                 val stream = if (code < 400) conn.inputStream else conn.errorStream
                 val text = stream?.use { String(it.readBytes(), Charsets.UTF_8) } ?: ""
-                return SyncResponse(code, text)
+                return SyncResponse(code, text, conn.date)
             } finally {
                 conn.disconnect()
             }
@@ -177,7 +178,9 @@ class SyncResult(
     /** Er kwam iets nieuws van de NAS. */
     val pulled: Boolean,
     /** Er is iets naar de NAS gestuurd. */
-    val pushed: Boolean
+    val pushed: Boolean,
+    /** Klok van de NAS min de klok van dit toestel in ms, of null als de NAS geen tijd meegaf. */
+    val clockOffsetMs: Long? = null
 )
 
 class SyncClient(
@@ -185,6 +188,10 @@ class SyncClient(
     private val keys: SyncKeys,
     private val clock: () -> Long = { System.currentTimeMillis() }
 ) {
+    /** Klokverschil met de NAS uit het laatste antwoord (zie [SyncResult.clockOffsetMs]). */
+    var clockOffsetMs: Long? = null
+        private set
+
     /** Eerste toestel: legt de koppeling op de NAS vast. Mag opnieuw met dezelfde code. */
     fun pair() {
         val body = buildJsonObject { put("authKey", keys.authHex) }.toString().toByteArray(Charsets.UTF_8)
@@ -230,14 +237,14 @@ class SyncClient(
             }
             val merged = if (remote != null) local.merge(remote) else local
             if (remote != null && !merged.sameContent(local)) pulled = true
-            if (remote != null && merged.sameContent(remote)) return SyncResult(merged, remoteRev, pulled, false)
+            if (remote != null && merged.sameContent(remote)) return SyncResult(merged, remoteRev, pulled, false, clockOffsetMs)
             val body = buildJsonObject {
                 put("base", remoteRev)
                 put("data", VaultCrypto.b64(VaultCrypto.seal(keys.enc, VaultJson.encode(merged).toByteArray(Charsets.UTF_8))))
             }.toString().toByteArray(Charsets.UTF_8)
             val put = signed("PUT", "/vault", body)
             when (put.code) {
-                200 -> return SyncResult(merged, VaultJson.parse(put.body)?.long("rev") ?: remoteRev + 1, pulled, true)
+                200 -> return SyncResult(merged, VaultJson.parse(put.body)?.long("rev") ?: remoteRev + 1, pulled, true, clockOffsetMs)
                 409 -> Unit
                 else -> throw failure(put)
             }
@@ -260,7 +267,10 @@ class SyncClient(
         val time = (clock() / 1000).toString()
         val hash = MessageDigest.getInstance("SHA-256").digest(body ?: ByteArray(0)).joinToString("") { "%02x".format(it) }
         val sign = SyncKeys.hmac(keys.auth, listOf(method, path, time, hash).joinToString("\n")).joinToString("") { "%02x".format(it) }
-        return transport.request(method, path, body, mapOf("X-NVA-Time" to time, "X-NVA-Sign" to sign))
+        val response = transport.request(method, path, body, mapOf("X-NVA-Time" to time, "X-NVA-Sign" to sign))
+        // De tijd in het antwoord is op de seconde; het verschil is dus tot een seconde nauwkeurig
+        if (response.serverTime > 0) clockOffsetMs = response.serverTime - clock()
+        return response
     }
 
     private fun failure(r: SyncResponse): SyncException {
