@@ -1,0 +1,230 @@
+package nl.nvict.auth
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.PersistableBundle
+import android.os.SystemClock
+import android.view.WindowManager
+import androidx.activity.compose.setContent
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricPrompt
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.core.content.ContextCompat
+import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.google.mlkit.vision.barcode.common.Barcode
+import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
+import nl.nvict.auth.ui.AuthRoot
+import nl.nvict.auth.ui.Host
+import nl.nvict.auth.ui.IconImages
+import nl.nvict.auth.ui.NVictColors
+import nl.nvict.auth.ui.NVictTheme
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import javax.crypto.Cipher
+
+class MainActivity : FragmentActivity() {
+
+    private val vm: AuthViewModel by viewModels()
+    private val handler = Handler(Looper.getMainLooper())
+
+    /** Er staat een eigen kiezer of de QR-scanner open: dat is geen reden om meteen te vergrendelen. */
+    private var externalOpen = false
+    private var stoppedAt = 0L
+    private val lockNow = Runnable { vm.lock() }
+    private val clearClipboard = Runnable {
+        try {
+            getSystemService(ClipboardManager::class.java).clearPrimaryClip()
+        } catch (e: Exception) {
+            // Mag niet meer vanuit de achtergrond: dan blijft de (verlopen) code staan
+        }
+    }
+
+    private val importPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        externalOpen = false
+        if (uri != null) vm.importFile(uri)
+    }
+
+    private var exportPassword: String? = null
+    private val exportPicker = registerForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+        externalOpen = false
+        val password = exportPassword
+        exportPassword = null
+        if (uri != null && password != null) vm.exportBackup(password, uri)
+    }
+
+    private var imageResult: ((String?) -> Unit)? = null
+    private val imagePicker = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        externalOpen = false
+        val result = imageResult
+        imageResult = null
+        if (uri != null) result?.invoke(IconImages.fromUri(this, uri))
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        // Geen schermafbeeldingen en geen inhoud in het overzicht van recente apps
+        window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
+
+        val host = Host(
+            version = BuildConfig.VERSION_NAME,
+            scanQr = ::scanQr,
+            pickImport = {
+                externalOpen = true
+                importPicker.launch(arrayOf("*/*"))
+            },
+            exportBackup = { password ->
+                externalOpen = true
+                exportPassword = password
+                val date = LocalDate.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd"))
+                exportPicker.launch("NVictAuth-backup-$date.nvauth")
+            },
+            pickImage = { result ->
+                externalOpen = true
+                imageResult = result
+                imagePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+            },
+            copyCode = ::copyCode,
+            bioUnlock = ::bioUnlock,
+            bioEnable = ::bioEnable
+        )
+
+        setContent {
+            NVictTheme {
+                val state by vm.state.collectAsStateWithLifecycle()
+                val snackbar = remember { SnackbarHostState() }
+                LaunchedEffect(state.message) {
+                    val message = state.message
+                    if (message != null) {
+                        snackbar.showSnackbar(message)
+                        vm.messageShown()
+                    }
+                }
+                Scaffold(
+                    snackbarHost = { SnackbarHost(snackbar) },
+                    containerColor = NVictColors.Background
+                ) { padding ->
+                    Box(Modifier.fillMaxSize().padding(padding).imePadding()) {
+                        AuthRoot(vm, state, host)
+                    }
+                }
+            }
+        }
+    }
+
+    // ---- Vergrendelen ----
+
+    /** Seconden in de achtergrond waarna de kluis dichtgaat. Met een eigen kiezer open hooguit vijf minuten. */
+    private fun lockAfterSeconds(): Int {
+        val setting = vm.state.value.lockDelay
+        return if (externalOpen) maxOf(setting, 300) else setting
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (isChangingConfigurations) return
+        stoppedAt = SystemClock.elapsedRealtime()
+        val seconds = lockAfterSeconds()
+        if (seconds == 0) vm.lock() else handler.postDelayed(lockNow, seconds * 1000L)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        handler.removeCallbacks(lockNow)
+        // De timer kan in de achtergrond stilgezet zijn: bij terugkomst zelf narekenen
+        if (stoppedAt != 0L && SystemClock.elapsedRealtime() - stoppedAt >= lockAfterSeconds() * 1000L && lockAfterSeconds() > 0) {
+            vm.lock()
+        }
+        stoppedAt = 0L
+    }
+
+    // ---- Vingerafdruk ----
+
+    private fun prompt(title: String, cancel: String, cipher: Cipher, onSuccess: (Cipher) -> Unit) {
+        val callback = object : BiometricPrompt.AuthenticationCallback() {
+            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                result.cryptoObject?.cipher?.let(onSuccess)
+            }
+
+            override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                val cancelled = errorCode == BiometricPrompt.ERROR_NEGATIVE_BUTTON ||
+                    errorCode == BiometricPrompt.ERROR_USER_CANCELED || errorCode == BiometricPrompt.ERROR_CANCELED
+                if (!cancelled) vm.message(errString.toString())
+            }
+        }
+        val info = BiometricPrompt.PromptInfo.Builder()
+            .setTitle(title)
+            .setNegativeButtonText(cancel)
+            .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
+            .build()
+        try {
+            BiometricPrompt(this, ContextCompat.getMainExecutor(this), callback)
+                .authenticate(info, BiometricPrompt.CryptoObject(cipher))
+        } catch (e: Exception) {
+            vm.message("De vingerafdruk is nu niet te gebruiken")
+        }
+    }
+
+    private fun bioUnlock() {
+        val cipher = vm.bioUnlockCipher() ?: return
+        prompt("NVict Auth openen", "Code gebruiken", cipher) { vm.unlockWithBio(it) }
+    }
+
+    private fun bioEnable() {
+        val available = BiometricManager.from(this).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG)
+        if (available != BiometricManager.BIOMETRIC_SUCCESS) {
+            vm.message("Stel eerst een vingerafdruk in bij de instellingen van je telefoon")
+            return
+        }
+        val cipher = vm.bioEnableCipher() ?: return
+        prompt("Vingerafdruk aanzetten", "Annuleren", cipher) { vm.enableBio(it) }
+    }
+
+    // ---- QR-code en klembord ----
+
+    private fun scanQr() {
+        externalOpen = true
+        val options = GmsBarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build()
+        GmsBarcodeScanning.getClient(this, options).startScan()
+            .addOnSuccessListener { code ->
+                externalOpen = false
+                val text = code.rawValue
+                if (text != null) vm.scanned(text) else vm.message("De QR-code is niet te lezen")
+            }
+            .addOnCanceledListener { externalOpen = false }
+            .addOnFailureListener { e ->
+                externalOpen = false
+                vm.message("Scannen lukt nu niet (${e.message}). Probeer het zo opnieuw of voer de sleutel handmatig in.")
+            }
+    }
+
+    private fun copyCode(code: String) {
+        val clip = ClipData.newPlainText("Code", code)
+        // Gevoelig: Android toont de inhoud dan niet in het voorbeeld en de klembordgeschiedenis
+        clip.description.extras = PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE", true) }
+        getSystemService(ClipboardManager::class.java).setPrimaryClip(clip)
+        handler.removeCallbacks(clearClipboard)
+        val seconds = vm.state.value.clipSeconds
+        if (seconds > 0) handler.postDelayed(clearClipboard, seconds * 1000L)
+        // Vanaf Android 13 laat het systeem zelf zien dat er iets gekopieerd is
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) vm.message("Code gekopieerd")
+    }
+}

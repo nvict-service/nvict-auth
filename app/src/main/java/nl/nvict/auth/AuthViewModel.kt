@@ -1,0 +1,399 @@
+package nl.nvict.auth
+
+import android.app.Application
+import android.content.Context
+import android.net.Uri
+import android.security.keystore.KeyPermanentlyInvalidatedException
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import nl.nvict.auth.core.Backup
+import nl.nvict.auth.core.Entry
+import nl.nvict.auth.core.OtpAuth
+import nl.nvict.auth.core.Vault
+import nl.nvict.auth.core.VaultException
+import nl.nvict.auth.core.VaultFile
+import nl.nvict.auth.core.WrongCodeException
+import java.io.File
+import java.util.concurrent.Executors
+import javax.crypto.Cipher
+
+class AuthViewModel(app: Application) : AndroidViewModel(app) {
+
+    enum class Stage { LOADING, SETUP, LOCKED, OPEN }
+
+    data class UiState(
+        val stage: Stage = Stage.LOADING,
+        val vault: Vault = Vault(),
+        val bioEnabled: Boolean = false,
+        /** Bezig met iets dat even duurt (code controleren, back-up maken). */
+        val busy: Boolean = false,
+        /** Fout op het slot- of instelscherm. */
+        val error: String? = null,
+        /** Korte melding onderin. */
+        val message: String? = null,
+        /** Gescande of geïmporteerde code die nog aangevuld en opgeslagen moet worden. */
+        val draft: Entry? = null,
+        /** Inhoud van een gekozen back-upbestand, wacht op het wachtwoord. */
+        val backupToRestore: String? = null,
+        /** Seconden in de achtergrond waarna de app vergrendelt (0 = meteen). */
+        val lockDelay: Int = 0,
+        /** Seconden waarna een gekopieerde code van het klembord gaat (0 = niet). */
+        val clipSeconds: Int = 30
+    )
+
+    private val prefs = app.getSharedPreferences("nvict_auth", Context.MODE_PRIVATE)
+    private val file = File(app.filesDir, "vault.json")
+
+    /** Alles wat het kluisbestand wijzigt loopt één voor één, in volgorde, over deze thread. */
+    private val writerExecutor = Executors.newSingleThreadExecutor()
+    private val writer = writerExecutor.asCoroutineDispatcher()
+
+    @Volatile
+    private var vaultFile: VaultFile? = null
+
+    /** Kluissleutel; alleen in het geheugen en alleen zolang de app open staat. */
+    private var key: ByteArray? = null
+
+    private val _state = MutableStateFlow(
+        UiState(lockDelay = prefs.getInt(PREF_LOCK_DELAY, 0), clipSeconds = prefs.getInt(PREF_CLIP_SECONDS, 30))
+    )
+    val state: StateFlow<UiState> = _state.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            val loaded = withContext(writer) {
+                try {
+                    if (file.exists()) VaultFile.fromJson(file.readText()) else null
+                } catch (e: Exception) {
+                    _state.update { it.copy(error = e.message ?: "Het kluisbestand is onleesbaar.") }
+                    null
+                }
+            }
+            vaultFile = loaded
+            _state.update {
+                when {
+                    loaded != null -> it.copy(stage = Stage.LOCKED, bioEnabled = loaded.hasBio)
+                    // Bestand bestaat maar is onleesbaar: niet stil overschrijven met een lege kluis
+                    file.exists() -> it.copy(stage = Stage.LOCKED)
+                    else -> it.copy(stage = Stage.SETUP)
+                }
+            }
+        }
+    }
+
+    override fun onCleared() {
+        writerExecutor.shutdown()
+    }
+
+    private fun now(): Long = System.currentTimeMillis()
+
+    private fun writeToDisk(f: VaultFile) {
+        val tmp = File(file.parentFile, file.name + ".tmp")
+        tmp.writeText(f.toJson())
+        if (!tmp.renameTo(file)) {
+            file.writeText(f.toJson())
+            tmp.delete()
+        }
+    }
+
+    /** Wijzigt het kluisbestand op de schrijfthread en bewaart het. */
+    private fun updateFile(change: (VaultFile) -> VaultFile) {
+        viewModelScope.launch(writer) {
+            val current = vaultFile ?: return@launch
+            try {
+                val next = change(current)
+                writeToDisk(next)
+                vaultFile = next
+            } catch (e: Exception) {
+                _state.update { it.copy(message = "Opslaan mislukt: ${e.message}") }
+            }
+        }
+    }
+
+    // ---- Instellen, openen, vergrendelen ----
+
+    fun setup(code: String) {
+        if (_state.value.busy) return
+        _state.update { it.copy(busy = true, error = null) }
+        viewModelScope.launch {
+            try {
+                val (created, newKey) = withContext(Dispatchers.Default) { VaultFile.create(code.toCharArray()) }
+                withContext(writer) { writeToDisk(created) }
+                vaultFile = created
+                key = newKey
+                _state.update { it.copy(stage = Stage.OPEN, vault = Vault(), busy = false, bioEnabled = false) }
+            } catch (e: Exception) {
+                _state.update { it.copy(busy = false, error = "Kluis aanmaken mislukt: ${e.message}") }
+            }
+        }
+    }
+
+    fun unlockWithCode(code: String) {
+        val f = vaultFile ?: return
+        if (_state.value.busy) return
+        _state.update { it.copy(busy = true, error = null) }
+        viewModelScope.launch {
+            try {
+                val (k, vault) = withContext(Dispatchers.Default) {
+                    val k = f.unlock(code.toCharArray())
+                    k to f.read(k)
+                }
+                opened(k, vault)
+            } catch (e: WrongCodeException) {
+                _state.update { it.copy(busy = false, error = "De code klopt niet.") }
+            } catch (e: Exception) {
+                _state.update { it.copy(busy = false, error = e.message ?: "Openen mislukt.") }
+            }
+        }
+    }
+
+    private fun opened(k: ByteArray, vault: Vault) {
+        key = k
+        _state.update { it.copy(stage = Stage.OPEN, vault = vault, busy = false, error = null) }
+    }
+
+    /**
+     * Sleutel uit de beveiligde opslag om mee te openen; die werkt pas na de vingerafdruk. Null als de
+     * vingerafdruk niet (meer) te gebruiken is; dan staat de reden in [UiState.error].
+     */
+    fun bioUnlockCipher(): Cipher? {
+        val iv = vaultFile?.bioIv ?: return null
+        return try {
+            BioKey.decryptCipher(iv)
+        } catch (e: KeyPermanentlyInvalidatedException) {
+            dropBio("De vingerafdrukken op dit toestel zijn gewijzigd. Open met je code en zet de vingerafdruk opnieuw aan.")
+            null
+        } catch (e: Exception) {
+            dropBio("De vingerafdruk is niet meer te gebruiken. Open met je code en zet hem opnieuw aan.")
+            null
+        }
+    }
+
+    private fun dropBio(reason: String) {
+        BioKey.delete()
+        updateFile { it.withoutBio() }
+        _state.update { it.copy(bioEnabled = false, error = reason) }
+    }
+
+    fun unlockWithBio(cipher: Cipher) {
+        val f = vaultFile ?: return
+        val wrapped = f.byBio ?: return
+        try {
+            val k = cipher.doFinal(wrapped)
+            opened(k, f.read(k))
+        } catch (e: VaultException) {
+            _state.update { it.copy(error = e.message) }
+        } catch (e: Exception) {
+            dropBio("Openen met de vingerafdruk is mislukt. Open met je code en zet hem opnieuw aan.")
+        }
+    }
+
+    /** Nieuwe sleutel in de beveiligde opslag om de vingerafdruk aan te zetten; null met een melding als dat niet kan. */
+    fun bioEnableCipher(): Cipher? =
+        try {
+            BioKey.create()
+            BioKey.encryptCipher()
+        } catch (e: Exception) {
+            BioKey.delete()
+            _state.update { it.copy(message = "Vingerafdruk aanzetten lukt niet. Staat er een vingerafdruk ingesteld op dit toestel?") }
+            null
+        }
+
+    fun enableBio(cipher: Cipher) {
+        val k = key ?: return
+        try {
+            val wrapped = cipher.doFinal(k)
+            val iv = cipher.iv
+            updateFile { it.withBio(iv, wrapped) }
+            _state.update { it.copy(bioEnabled = true, message = "Vingerafdruk staat aan") }
+        } catch (e: Exception) {
+            BioKey.delete()
+            _state.update { it.copy(message = "Vingerafdruk aanzetten is mislukt.") }
+        }
+    }
+
+    fun disableBio() {
+        BioKey.delete()
+        updateFile { it.withoutBio() }
+        _state.update { it.copy(bioEnabled = false, message = "Vingerafdruk staat uit") }
+    }
+
+    fun lock() {
+        if (_state.value.stage != Stage.OPEN) return
+        val old = key
+        key = null
+        _state.update { it.copy(stage = Stage.LOCKED, vault = Vault(), draft = null, backupToRestore = null, error = null, busy = false) }
+        // Pas wissen als alles wat nog bewaard moest worden bewaard is
+        if (old != null) viewModelScope.launch(writer) { old.fill(0) }
+    }
+
+    fun changeCode(oldCode: String, newCode: String) {
+        val f = vaultFile ?: return
+        val k = key ?: return
+        if (_state.value.busy) return
+        _state.update { it.copy(busy = true) }
+        viewModelScope.launch {
+            try {
+                withContext(Dispatchers.Default) { f.unlock(oldCode.toCharArray()) }
+                withContext(writer) {
+                    val current = vaultFile ?: return@withContext
+                    val next = current.withCode(k, newCode.toCharArray())
+                    writeToDisk(next)
+                    vaultFile = next
+                }
+                _state.update { it.copy(busy = false, message = "De code is gewijzigd") }
+            } catch (e: WrongCodeException) {
+                _state.update { it.copy(busy = false, message = "De huidige code klopt niet") }
+            } catch (e: Exception) {
+                _state.update { it.copy(busy = false, message = "Code wijzigen mislukt: ${e.message}") }
+            }
+        }
+    }
+
+    // ---- Inhoud ----
+
+    /** Past de kluis aan (meteen zichtbaar) en bewaart hem versleuteld. */
+    fun change(transform: (Vault, Long) -> Vault) {
+        val k = key ?: return
+        if (_state.value.stage != Stage.OPEN) return
+        val next = transform(_state.value.vault, now())
+        _state.update { it.copy(vault = next) }
+        updateFile { it.write(k, next) }
+    }
+
+    fun saveEntry(entry: Entry) = change { v, t -> v.save(entry, t) }
+
+    fun deleteEntry(id: String) = change { v, t -> v.delete(id, t) }
+
+    fun setDraft(entry: Entry?) = _state.update { it.copy(draft = entry) }
+
+    fun message(text: String) = _state.update { it.copy(message = text) }
+
+    fun messageShown() = _state.update { it.copy(message = null) }
+
+    /** Inhoud van een gescande QR-code: één code gaat eerst naar het invoerscherm, meerdere komen er meteen bij. */
+    fun scanned(text: String) {
+        val found = OtpAuth.parseAll(text)
+        when {
+            found.isEmpty() -> message("Dit is geen QR-code voor tweestapsverificatie")
+            found.size == 1 -> setDraft(found.first())
+            else -> addAll(found)
+        }
+    }
+
+    private fun addAll(entries: List<Entry>) {
+        var added = 0
+        change { v, t ->
+            val (next, count) = v.addAll(entries, t)
+            added = count
+            next
+        }
+        val skipped = entries.size - added
+        message(
+            when {
+                added == 0 -> "Deze codes staan er al in"
+                skipped > 0 -> "$added codes toegevoegd, $skipped stonden er al in"
+                added == 1 -> "1 code toegevoegd"
+                else -> "$added codes toegevoegd"
+            }
+        )
+    }
+
+    // ---- Back-up en import ----
+
+    fun exportBackup(password: String, target: Uri) {
+        val vault = _state.value.vault
+        if (_state.value.stage != Stage.OPEN) return
+        _state.update { it.copy(busy = true) }
+        viewModelScope.launch {
+            try {
+                val text = withContext(Dispatchers.Default) { Backup.export(vault, password.toCharArray()) }
+                withContext(Dispatchers.IO) {
+                    val out = getApplication<Application>().contentResolver.openOutputStream(target, "wt")
+                        ?: throw IllegalStateException("bestand niet te openen")
+                    out.use { it.write(text.toByteArray(Charsets.UTF_8)) }
+                }
+                _state.update { it.copy(busy = false, message = "Back-up opgeslagen (${vault.visible.size} codes)") }
+            } catch (e: Exception) {
+                _state.update { it.copy(busy = false, message = "Back-up maken mislukt: ${e.message}") }
+            }
+        }
+    }
+
+    /** Gekozen bestand: een eigen back-up (vraagt daarna het wachtwoord) of tekst met otpauth-regels. */
+    fun importFile(source: Uri) {
+        viewModelScope.launch {
+            try {
+                val text = withContext(Dispatchers.IO) {
+                    val input = getApplication<Application>().contentResolver.openInputStream(source)
+                        ?: throw IllegalStateException("bestand niet te openen")
+                    val bytes = input.use { it.readBytes() }
+                    if (bytes.size > MAX_IMPORT_BYTES) throw IllegalStateException("het bestand is te groot")
+                    String(bytes, Charsets.UTF_8)
+                }
+                if (Backup.isBackup(text)) {
+                    _state.update { it.copy(backupToRestore = text) }
+                } else {
+                    val found = OtpAuth.parseAll(text)
+                    if (found.isEmpty()) message("Geen codes gevonden in dit bestand") else addAll(found)
+                }
+            } catch (e: Exception) {
+                message("Importeren mislukt: ${e.message}")
+            }
+        }
+    }
+
+    fun cancelRestore() = _state.update { it.copy(backupToRestore = null) }
+
+    /** Zet een back-up terug: wat er al is blijft, per code wint de laatste wijziging. */
+    fun restoreBackup(password: String) {
+        val text = _state.value.backupToRestore ?: return
+        if (_state.value.busy) return
+        _state.update { it.copy(busy = true) }
+        viewModelScope.launch {
+            try {
+                val restored = withContext(Dispatchers.Default) { Backup.restore(text, password.toCharArray()) }
+                val before = _state.value.vault.visible.size
+                change { v, _ -> v.merge(restored) }
+                val after = _state.value.vault.visible.size
+                _state.update {
+                    it.copy(
+                        busy = false,
+                        backupToRestore = null,
+                        message = "Back-up teruggezet: ${restored.visible.size} codes in de back-up, ${after - before} nieuw"
+                    )
+                }
+            } catch (e: WrongCodeException) {
+                _state.update { it.copy(busy = false, message = "Het wachtwoord van de back-up klopt niet") }
+            } catch (e: Exception) {
+                _state.update { it.copy(busy = false, backupToRestore = null, message = e.message ?: "Terugzetten mislukt") }
+            }
+        }
+    }
+
+    // ---- Instellingen ----
+
+    fun setLockDelay(seconds: Int) {
+        prefs.edit().putInt(PREF_LOCK_DELAY, seconds).apply()
+        _state.update { it.copy(lockDelay = seconds) }
+    }
+
+    fun setClipSeconds(seconds: Int) {
+        prefs.edit().putInt(PREF_CLIP_SECONDS, seconds).apply()
+        _state.update { it.copy(clipSeconds = seconds) }
+    }
+
+    companion object {
+        private const val PREF_LOCK_DELAY = "lock_delay"
+        private const val PREF_CLIP_SECONDS = "clip_seconds"
+        private const val MAX_IMPORT_BYTES = 20 * 1024 * 1024
+    }
+}
