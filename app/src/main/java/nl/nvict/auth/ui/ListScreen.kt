@@ -5,7 +5,11 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
+import androidx.compose.foundation.gestures.drag
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -64,6 +68,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -71,8 +76,11 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -323,6 +331,11 @@ fun ListScreen(state: AuthViewModel.UiState, actions: ListActions, openTab: Stri
                                     onQr = { showQr = entry },
                                     onNote = { showNote = entry },
                                     onSelect = { mode = Mode.SELECT; selected = setOf(entry.id) },
+                                    onReorder = {
+                                        searching = false
+                                        query = ""
+                                        mode = Mode.REORDER
+                                    },
                                     onTrash = { actions.trash(setOf(entry.id)) }
                                 )
                             }
@@ -510,6 +523,7 @@ private fun SwipeEntry(
     onQr: () -> Unit,
     onNote: () -> Unit,
     onSelect: () -> Unit,
+    onReorder: () -> Unit,
     onTrash: () -> Unit
 ) {
     var menu by remember { mutableStateOf(false) }
@@ -554,6 +568,7 @@ private fun SwipeEntry(
             if (entry.note.isNotBlank()) DropdownMenuItem(text = { Text("Notitie tonen") }, onClick = { menu = false; onNote() })
             DropdownMenuItem(text = { Text("QR-code tonen") }, onClick = { menu = false; onQr() })
             DropdownMenuItem(text = { Text("Selecteren") }, onClick = { menu = false; onSelect() })
+            DropdownMenuItem(text = { Text("Volgorde wijzigen") }, onClick = { menu = false; onReorder() })
             DropdownMenuItem(text = { Text("Verwijderen", color = NVictColors.Overdue) }, onClick = { menu = false; onTrash() })
         }
     }
@@ -638,23 +653,60 @@ private fun EntryCard(
 }
 
 /**
- * Volgorde wijzigen: een regel verslepen aan het greepje rechts, of met de pijltjes. Er wordt nog niet
- * vanzelf gescrold tijdens het slepen; over een grote afstand gaat het in stappen of met de pijltjes.
+ * Volgorde wijzigen: een regel verslepen aan het greepje rechts (meteen) of door de regel even vast te houden,
+ * of met de pijltjes. Het slepen wordt door de lijst als geheel afgehandeld (één aanraakgebied), zodat het
+ * doorloopt terwijl regels van plek wisselen; bij de boven- en onderrand schuift de lijst vanzelf mee.
  */
 @Composable
 private fun ReorderList(initial: List<Entry>, onSave: (List<String>) -> Unit, onCancel: () -> Unit) {
     val items = remember { mutableStateListOf<Entry>().apply { addAll(initial) } }
+    val scroll = rememberScrollState()
     var dragging by remember { mutableStateOf<String?>(null) }
-    var offset by remember { mutableFloatStateOf(0f) }
+    // Plek van de vinger en van het vastgepakte punt binnen de regel, gemeten vanaf de bovenkant van de lijst
+    var fingerY by remember { mutableFloatStateOf(0f) }
+    var grab by remember { mutableFloatStateOf(0f) }
+    var viewport by remember { mutableStateOf(0) }
+    val haptic = LocalHapticFeedback.current
     val rowHeight = 60.dp
     val rowPx = with(LocalDensity.current) { rowHeight.toPx() }
+    val handlePx = with(LocalDensity.current) { 52.dp.toPx() }
 
-    fun move(id: String, by: Int): Boolean {
+    fun move(id: String, by: Int) {
         val from = items.indexOfFirst { it.id == id }
         val to = from + by
-        if (from < 0 || to < 0 || to > items.lastIndex) return false
+        if (from < 0 || to < 0 || to > items.lastIndex) return
         items.add(to, items.removeAt(from))
-        return true
+    }
+
+    /** Zet de gesleepte regel op de plek waar hij nu boven hangt. */
+    fun settle() {
+        val id = dragging ?: return
+        val from = items.indexOfFirst { it.id == id }
+        if (from < 0) return
+        val to = ((fingerY - grab + rowPx / 2) / rowPx).toInt().coerceIn(0, items.lastIndex)
+        if (to != from) items.add(to, items.removeAt(from))
+    }
+
+    // Bij de rand van het scherm schuift de lijst mee zolang er gesleept wordt
+    LaunchedEffect(dragging) {
+        if (dragging == null) return@LaunchedEffect
+        while (true) {
+            val inView = fingerY - scroll.value
+            val edge = rowPx * 1.2f
+            val speed = when {
+                inView < edge -> -((edge - inView) / edge).coerceIn(0f, 1f) * rowPx * 0.35f
+                viewport > 0 && inView > viewport - edge -> ((inView - (viewport - edge)) / edge).coerceIn(0f, 1f) * rowPx * 0.35f
+                else -> 0f
+            }
+            if (speed != 0f) {
+                val moved = scroll.scrollBy(speed)
+                if (moved != 0f) {
+                    fingerY += moved
+                    settle()
+                }
+            }
+            withFrameNanos { }
+        }
     }
 
     AppHeader("Volgorde wijzigen", onBack = onCancel) {
@@ -662,49 +714,63 @@ private fun ReorderList(initial: List<Entry>, onSave: (List<String>) -> Unit, on
             Icon(Icons.Filled.Check, contentDescription = "Opslaan", tint = NVictColors.Cyan)
         }
     }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp).padding(top = 6.dp, bottom = 32.dp)) {
-        items.forEachIndexed { index, entry ->
-            key(entry.id) {
-                val active = dragging == entry.id
-                Row(
-                    Modifier.fillMaxWidth().height(rowHeight).zIndex(if (active) 1f else 0f)
-                        .offset { IntOffset(0, if (active) offset.roundToInt() else 0) }
-                        .padding(vertical = 3.dp).clip(RoundedCornerShape(12.dp))
-                        .background(if (active) Color(0xFF2E2E46) else NVictColors.Surface).padding(start = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    EntryIcon(entry, 34.dp)
-                    GapW(12.dp)
-                    Column(Modifier.weight(1f)) {
-                        Text(entry.title, color = Color.White, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        if (entry.issuer.isNotBlank() && entry.account.isNotBlank()) {
-                            Text(entry.account, color = NVictColors.TextSecondary, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Text(
+        "Sleep aan de streepjes rechts, houd een regel even vast om hem te verslepen, of gebruik de pijltjes. Tik op het vinkje om op te slaan.",
+        color = NVictColors.TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+    )
+    Column(Modifier.fillMaxSize().onSizeChanged { viewport = it.height }.verticalScroll(scroll).padding(horizontal = 12.dp).padding(bottom = 32.dp)) {
+        Column(
+            Modifier.fillMaxWidth().pointerInput(Unit) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    val index = (down.position.y / rowPx).toInt()
+                    if (down.position.y < 0f || index !in items.indices) return@awaitEachGesture
+                    // Op het greepje begint het slepen meteen; elders na even vasthouden (kort vegen blijft scrollen)
+                    val onHandle = down.position.x >= size.width - handlePx
+                    val start = if (onHandle) down else awaitLongPressOrCancellation(down.id) ?: return@awaitEachGesture
+                    if (!onHandle) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    val now = items.indexOfFirst { it.id == items[index].id }
+                    grab = start.position.y - now * rowPx
+                    fingerY = start.position.y
+                    dragging = items[index].id
+                    drag(start.id) { change ->
+                        fingerY = change.position.y
+                        change.consume()
+                        settle()
+                    }
+                    dragging = null
+                }
+            }
+        ) {
+            items.forEachIndexed { index, entry ->
+                key(entry.id) {
+                    val active = dragging == entry.id
+                    Row(
+                        Modifier.fillMaxWidth().height(rowHeight).zIndex(if (active) 1f else 0f)
+                            .offset { IntOffset(0, if (active) (fingerY - grab - index * rowPx).roundToInt() else 0) }
+                            .padding(vertical = 3.dp).clip(RoundedCornerShape(12.dp))
+                            .background(if (active) Color(0xFF34345A) else NVictColors.Surface).padding(start = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        EntryIcon(entry, 34.dp)
+                        GapW(12.dp)
+                        Column(Modifier.weight(1f)) {
+                            Text(entry.title, color = Color.White, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (entry.issuer.isNotBlank() && entry.account.isNotBlank()) {
+                                Text(entry.account, color = NVictColors.TextSecondary, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                        if (entry.favorite) Icon(Icons.Filled.Star, contentDescription = null, tint = StarYellow, modifier = Modifier.size(14.dp))
+                        IconButton(onClick = { move(entry.id, -1) }, enabled = index > 0, modifier = Modifier.size(36.dp)) {
+                            Icon(Icons.Filled.KeyboardArrowUp, contentDescription = "Omhoog")
+                        }
+                        IconButton(onClick = { move(entry.id, 1) }, enabled = index < items.lastIndex, modifier = Modifier.size(36.dp)) {
+                            Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "Omlaag")
+                        }
+                        Box(Modifier.size(width = 52.dp, height = rowHeight), contentAlignment = Alignment.Center) {
+                            Icon(Icons.Filled.Menu, contentDescription = "Verslepen", tint = if (active) NVictColors.Cyan else NVictColors.TextSecondary)
                         }
                     }
-                    if (entry.favorite) Icon(Icons.Filled.Star, contentDescription = null, tint = StarYellow, modifier = Modifier.size(14.dp))
-                    IconButton(onClick = { move(entry.id, -1) }, enabled = index > 0, modifier = Modifier.size(36.dp)) {
-                        Icon(Icons.Filled.KeyboardArrowUp, contentDescription = "Omhoog")
-                    }
-                    IconButton(onClick = { move(entry.id, 1) }, enabled = index < items.lastIndex, modifier = Modifier.size(36.dp)) {
-                        Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "Omlaag")
-                    }
-                    Box(
-                        Modifier.size(width = 44.dp, height = rowHeight).pointerInput(entry.id) {
-                            detectDragGestures(
-                                onDragStart = { dragging = entry.id; offset = 0f },
-                                onDragEnd = { dragging = null; offset = 0f },
-                                onDragCancel = { dragging = null; offset = 0f },
-                                onDrag = { change, amount ->
-                                    change.consume()
-                                    offset += amount.y
-                                    // Halverwege de volgende regel: van plek wisselen
-                                    if (offset > rowPx / 2 && move(entry.id, 1)) offset -= rowPx
-                                    else if (offset < -rowPx / 2 && move(entry.id, -1)) offset += rowPx
-                                }
-                            )
-                        },
-                        contentAlignment = Alignment.Center
-                    ) { Icon(Icons.Filled.Menu, contentDescription = "Verslepen", tint = NVictColors.TextSecondary) }
                 }
             }
         }

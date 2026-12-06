@@ -81,6 +81,10 @@ synchroniseren via de eigen NAS (alleen thuisnetwerk/VPN). Gestart 06-12-2026.
   `EditScreen`; `Qr.kt` (QR-code tonen van een code, QR-code uit een afbeelding lezen, ZXing); kluis wissen na
   `WIPE_AFTER_CODES` (10) foute codes (`wipe_after`/`failed_codes`; alleen aan te zetten met NAS-sync; `AuthViewModel.wipe`).
 - **Niet op een toestel getest bij oplevering:** vegen, slepen, selecteren, QR uit afbeelding, wissen na foute codes.
+- **v1.0.4:** Neil meldde "verschuiven van de codes gaat niet" (v1.0.3: per regel een eigen `detectDragGestures` op het
+  greepje; oorzaak niet vastgesteld). `ReorderList` opnieuw gemaakt: één aanraakgebied voor de hele lijst
+  (`awaitEachGesture`: op het greepje meteen slepen, elders na vasthouden), plek uit de vingerpositie, meeschuiven bij de
+  rand, uitleg bovenaan, "Volgorde wijzigen" ook in het menu bij lang drukken. Nog niet door Neil bevestigd.
 
 ## Plan
 
