@@ -132,6 +132,13 @@ synchroniseren via de eigen NAS (alleen thuisnetwerk/VPN). Android-app en Window
   een nieuwe code krijgt die klant alvast.
 - **Er gaan nooit codes of sleutels naar IDP lite**; de koppeling staat alleen in de (versleutelde) kluis.
 - IDP lite-kant: repo `nvict-planning`, wens 89 (`nvictauth/`). Windows: zie "Windows-programma" hierboven.
+- **v1.0.7 (06-12-2026, wens Neil: de knop 2FA-codes in IDP lite alleen als er codes voor die klant zijn):** buiten de
+  kluis staat een lijst met **alleen de Klant-id's** waar minstens één code bij hoort (`Vault.clientIds`; geen namen,
+  codes of sleutels; door Neil akkoord bevonden). Bijgewerkt bij openen, elke wijziging en na synchroniseren
+  (`publishClients`), gewist bij het wissen van de kluis. Android: `ClientIndex` (eigen instellingenbestand) +
+  `ClientIdsProvider` (`content://nl.nvict.auth.clients/ids`, kolom `client_id`; alleen voor pakket `nl.nvict.idplite`
+  met het certificaat van IDP lite, anders een lege lijst). Windows: `%APPDATA%\NVict Auth\clients.txt` (één id per
+  regel). De lijst is zo actueel als de laatste keer dat de kluis op dat toestel open was. IDP lite-kant: wens 91.
 
 ## Plan
 

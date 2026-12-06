@@ -370,4 +370,17 @@ class VaultFeaturesTest {
         // Een code in de prullenbak telt niet mee
         assertTrue(v.trash(setOf("c"), 12).forClient("D30012").isEmpty())
     }
+
+    @Test
+    fun clientIdsOnlyFromVisibleCodes() {
+        var v = Vault()
+        v = v.save(Entry(id = "a", issuer = "A", secret = "JBSWY3DPEHPK3PXP", clientId = " D31001 "), 1)
+        v = v.save(Entry(id = "b", issuer = "B", secret = "JBSWY3DPEHPK3PXP", clientId = "D31002"), 2)
+        v = v.save(Entry(id = "c", issuer = "C", secret = "JBSWY3DPEHPK3PXP"), 3)
+        assertEquals(setOf("D31001", "D31002"), v.clientIds)
+        v = v.trash(setOf("b"), 4)
+        assertEquals(setOf("D31001"), v.clientIds)
+        v = v.delete("a", 5)
+        assertEquals(emptySet<String>(), v.clientIds)
+    }
 }

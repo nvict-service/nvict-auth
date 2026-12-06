@@ -48,5 +48,10 @@
             android:name="com.journeyapps.barcodescanner.CaptureActivity"
             android:screenOrientation="portrait"
             tools:replace="android:screenOrientation" />
+        <!-- Voor IDP lite: alleen de Klant-id's waarvoor er codes zijn (geen namen, codes of sleutels); zie ClientIndex -->
+        <provider
+            android:name=".ClientIdsProvider"
+            android:authorities="nl.nvict.auth.clients"
+            android:exported="true" />
     </application>
 </manifest>

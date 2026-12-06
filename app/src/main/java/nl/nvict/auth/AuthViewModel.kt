@@ -148,6 +148,16 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun now(): Long = System.currentTimeMillis()
 
+    private var publishedClients: Set<String>? = null
+
+    /** Houdt buiten de kluis bij voor welke Klant-id's er codes zijn (alleen de id's), voor de knop in IDP lite. */
+    private fun publishClients(vault: Vault) {
+        val ids = vault.clientIds
+        if (ids == publishedClients) return
+        publishedClients = ids
+        ClientIndex.save(getApplication(), ids)
+    }
+
     private fun writeToDisk(f: VaultFile) {
         val tmp = File(file.parentFile, file.name + ".tmp")
         tmp.writeText(f.toJson())
@@ -242,6 +252,8 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
             File(file.parentFile, file.name + ".tmp").delete()
         }
         prefs.edit().remove(PREF_FAILED_CODES).remove(PREF_WIPE_AFTER).remove(PREF_BACKED_UP).apply()
+        publishedClients = null
+        ClientIndex.clear(getApplication())
         _state.update {
             UiState(
                 stage = Stage.SETUP,
@@ -259,6 +271,7 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
         val vault = opened.purge(now())
         if (!vault.sameContent(opened)) updateFile { it.write(k, vault) }
         prefs.edit().remove(PREF_FAILED_CODES).apply()
+        publishClients(vault)
         _state.update {
             it.copy(
                 stage = Stage.OPEN, vault = vault, busy = false, error = null, failedCodes = 0, clockOffset = 0,
@@ -379,6 +392,7 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
         if (_state.value.stage != Stage.OPEN) return
         val next = transform(_state.value.vault, now())
         _state.update { it.copy(vault = next) }
+        publishClients(next)
         updateFile { it.write(k, next) }
         // Kort wachten, zodat een paar wijzigingen achter elkaar in één keer naar de NAS gaan
         if (syncSettings != null) {
@@ -643,6 +657,7 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
                 val merged = current.merge(result.vault)
                 if (!merged.sameContent(current)) {
                     _state.update { it.copy(vault = merged) }
+                    publishClients(merged)
                     updateFile { it.write(k, merged) }
                 }
                 val time = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm"))

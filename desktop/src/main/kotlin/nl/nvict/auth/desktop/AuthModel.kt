@@ -150,6 +150,20 @@ class AuthModel(dir: File) {
 
     private fun now(): Long = System.currentTimeMillis()
 
+    private val clientsFile = File(dir, IdpLink.CLIENTS_FILE)
+    private var publishedClients: Set<String>? = null
+
+    /**
+     * Houdt buiten de kluis bij voor welke Klant-id's er codes zijn (alleen de id's, één per regel), zodat IDP lite de
+     * knop 2FA-codes alleen toont waar er iets te zien is.
+     */
+    private fun publishClients(vault: Vault) {
+        val ids = vault.clientIds
+        if (ids == publishedClients) return
+        publishedClients = ids
+        scope.launch(writer) { runCatching { clientsFile.writeText(ids.sorted().joinToString("\n")) } }
+    }
+
     private fun writeToDisk(f: VaultFile) {
         val tmp = File(file.parentFile, file.name + ".tmp")
         tmp.writeText(f.toJson())
@@ -244,9 +258,11 @@ class AuthModel(dir: File) {
         vaultFile = null
         key = null
         syncSettings = null
+        publishedClients = null
         scope.launch(writer) {
             file.delete()
             File(file.parentFile, file.name + ".tmp").delete()
+            clientsFile.delete()
         }
         prefs.put(PREF_FAILED_CODES, null)
         prefs.put(PREF_WIPE_AFTER, null)
@@ -269,6 +285,7 @@ class AuthModel(dir: File) {
         val vault = opened.purge(now())
         if (!vault.sameContent(opened)) updateFile { it.write(k, vault) }
         prefs.put(PREF_FAILED_CODES, null)
+        publishClients(vault)
         _state.update {
             it.copy(
                 stage = Stage.OPEN, vault = vault, busy = false, error = null, failedCodes = 0, clockOffset = 0,
@@ -378,6 +395,7 @@ class AuthModel(dir: File) {
         if (_state.value.stage != Stage.OPEN) return
         val next = transform(_state.value.vault, now())
         _state.update { it.copy(vault = next) }
+        publishClients(next)
         updateFile { it.write(k, next) }
         // Kort wachten, zodat een paar wijzigingen achter elkaar in één keer naar de NAS gaan
         if (syncSettings != null) {
@@ -638,6 +656,7 @@ class AuthModel(dir: File) {
                 val merged = current.merge(result.vault)
                 if (!merged.sameContent(current)) {
                     _state.update { it.copy(vault = merged) }
+                    publishClients(merged)
                     updateFile { it.write(k, merged) }
                 }
                 val time = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm"))

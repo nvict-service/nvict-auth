@@ -34,6 +34,9 @@ object IdpLink {
     private const val IDP_TOKEN_FILE = "nvictauth.token"
     private const val PATH_FILE = "app.path"
 
+    /** Klant-id's waarvoor er codes zijn (alleen de id's); IDP lite leest dit bestand voor de knop 2FA-codes. */
+    const val CLIENTS_FILE = "clients.txt"
+
     private var server: HttpServer? = null
 
     private fun newToken(): String = ByteArray(24).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }

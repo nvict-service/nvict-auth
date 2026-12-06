@@ -139,6 +139,10 @@ data class Vault(val entries: List<Entry> = emptyList(), val groups: List<Group>
         return if (id.isEmpty()) emptyList() else visible.filter { it.clientId.equals(id, ignoreCase = true) }
     }
 
+    /** Klant-id's waar minstens één code bij hoort (niet in de prullenbak); voor de knop in IDP lite. */
+    val clientIds: Set<String>
+        get() = visible.map { it.clientId.trim() }.filter { it.isNotEmpty() }.toSet()
+
     fun setClient(ids: Set<String>, clientId: String, clientName: String, now: Long): Vault = copy(entries = entries.map {
         if (it.id in ids && !it.deleted && (it.clientId != clientId.trim() || it.clientName != clientName.trim())) {
             it.copy(clientId = clientId.trim(), clientName = clientName.trim(), updatedAt = now)
