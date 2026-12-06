@@ -59,7 +59,9 @@ fun EditScreen(
     onSave: (Entry) -> Unit,
     onNewGroup: (String) -> String,
     onPickImage: ((String?) -> Unit) -> Unit,
-    onCancel: () -> Unit
+    onCancel: () -> Unit,
+    /** Opslaan en meteen de volgende QR-code scannen (handig bij veel codes achter elkaar); null = knop niet tonen. */
+    onSaveAndScan: ((Entry) -> Unit)? = null
 ) {
     var issuer by rememberSaveable { mutableStateOf(original.issuer) }
     var account by rememberSaveable { mutableStateOf(original.account) }
@@ -81,7 +83,7 @@ fun EditScreen(
 
     val preview = original.copy(issuer = issuer, account = account, icon = icon)
 
-    fun save() {
+    fun save(target: (Entry) -> Unit = onSave) {
         val periodValue = period.trim().toIntOrNull()
         error = when {
             issuer.isBlank() && account.isBlank() -> "Vul de naam van de dienst of het account in"
@@ -90,7 +92,7 @@ fun EditScreen(
             else -> null
         }
         if (error == null && periodValue != null) {
-            onSave(
+            target(
                 original.copy(
                     issuer = issuer.trim(),
                     account = account.trim(),
@@ -211,6 +213,12 @@ fun EditScreen(
             }
             Gap(20.dp)
             Button(onClick = { save() }, modifier = Modifier.fillMaxWidth()) { Text("Opslaan") }
+            if (onSaveAndScan != null) {
+                Gap(8.dp)
+                OutlinedButton(onClick = { save(onSaveAndScan) }, modifier = Modifier.fillMaxWidth()) {
+                    Text("Opslaan en volgende scannen")
+                }
+            }
         }
     }
 

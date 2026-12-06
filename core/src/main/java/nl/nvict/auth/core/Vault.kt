@@ -134,6 +134,11 @@ data class Vault(val entries: List<Entry> = emptyList(), val groups: List<Group>
         return vault to added
     }
 
+    /** Zelfde inhoud, los van de volgorde waarin codes en groepen in het bestand staan. */
+    fun sameContent(other: Vault): Boolean =
+        entries.associateBy { it.id } == other.entries.associateBy { it.id } &&
+            groups.associateBy { it.id } == other.groups.associateBy { it.id }
+
     /**
      * Samenvoegen met een andere kopie (back-up terugzetten, later: een ander toestel): per code en per groep
      * wint de laatste wijziging; wat maar aan één kant bestaat komt erbij.

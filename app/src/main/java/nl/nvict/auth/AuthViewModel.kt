@@ -7,7 +7,9 @@ import android.security.keystore.KeyPermanentlyInvalidatedException
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -16,18 +18,37 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import nl.nvict.auth.core.Backup
 import nl.nvict.auth.core.Entry
+import nl.nvict.auth.core.HttpTransport
 import nl.nvict.auth.core.OtpAuth
+import nl.nvict.auth.core.SyncClient
+import nl.nvict.auth.core.SyncException
+import nl.nvict.auth.core.SyncKeys
+import nl.nvict.auth.core.SyncSettings
 import nl.nvict.auth.core.Vault
 import nl.nvict.auth.core.VaultException
 import nl.nvict.auth.core.VaultFile
 import nl.nvict.auth.core.WrongCodeException
 import java.io.File
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
 import java.util.concurrent.Executors
 import javax.crypto.Cipher
 
 class AuthViewModel(app: Application) : AndroidViewModel(app) {
 
     enum class Stage { LOADING, SETUP, LOCKED, OPEN }
+
+    /** Stand van het synchroniseren met de NAS. */
+    data class SyncUi(
+        val configured: Boolean = false,
+        val url: String = "",
+        val code: String = "",
+        val busy: Boolean = false,
+        /** Laatste uitkomst in gewone woorden. */
+        val status: String = "",
+        /** De laatste poging gaf een fout die aandacht vraagt (dus niet: even niet thuis). */
+        val problem: Boolean = false
+    )
 
     data class UiState(
         val stage: Stage = Stage.LOADING,
@@ -46,7 +67,8 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
         /** Seconden in de achtergrond waarna de app vergrendelt (0 = meteen). */
         val lockDelay: Int = 0,
         /** Seconden waarna een gekopieerde code van het klembord gaat (0 = niet). */
-        val clipSeconds: Int = 30
+        val clipSeconds: Int = 30,
+        val sync: SyncUi = SyncUi()
     )
 
     private val prefs = app.getSharedPreferences("nvict_auth", Context.MODE_PRIVATE)
@@ -61,6 +83,12 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Kluissleutel; alleen in het geheugen en alleen zolang de app open staat. */
     private var key: ByteArray? = null
+
+    private var syncSettings: SyncSettings? = null
+    private var syncRunning = false
+    private var syncAgain = false
+    private var syncTimer: Job? = null
+    private var syncSoon: Job? = null
 
     private val _state = MutableStateFlow(
         UiState(lockDelay = prefs.getInt(PREF_LOCK_DELAY, 0), clipSeconds = prefs.getInt(PREF_CLIP_SECONDS, 30))
@@ -157,7 +185,15 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun opened(k: ByteArray, vault: Vault) {
         key = k
-        _state.update { it.copy(stage = Stage.OPEN, vault = vault, busy = false, error = null) }
+        val sync = vaultFile?.syncSettings(k)
+        syncSettings = sync
+        _state.update {
+            it.copy(
+                stage = Stage.OPEN, vault = vault, busy = false, error = null,
+                sync = if (sync != null) SyncUi(configured = true, url = sync.url, code = sync.code) else SyncUi()
+            )
+        }
+        startSyncTimer()
     }
 
     /**
@@ -230,7 +266,12 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
         if (_state.value.stage != Stage.OPEN) return
         val old = key
         key = null
-        _state.update { it.copy(stage = Stage.LOCKED, vault = Vault(), draft = null, backupToRestore = null, error = null, busy = false) }
+        syncSettings = null
+        syncTimer?.cancel()
+        syncSoon?.cancel()
+        _state.update {
+            it.copy(stage = Stage.LOCKED, vault = Vault(), draft = null, backupToRestore = null, error = null, busy = false, sync = SyncUi())
+        }
         // Pas wissen als alles wat nog bewaard moest worden bewaard is
         if (old != null) viewModelScope.launch(writer) { old.fill(0) }
     }
@@ -267,6 +308,14 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
         val next = transform(_state.value.vault, now())
         _state.update { it.copy(vault = next) }
         updateFile { it.write(k, next) }
+        // Kort wachten, zodat een paar wijzigingen achter elkaar in één keer naar de NAS gaan
+        if (syncSettings != null) {
+            syncSoon?.cancel()
+            syncSoon = viewModelScope.launch {
+                delay(3000)
+                sync(manual = false)
+            }
+        }
     }
 
     fun saveEntry(entry: Entry) = change { v, t -> v.save(entry, t) }
@@ -284,8 +333,11 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
         val found = OtpAuth.parseAll(text)
         when {
             found.isEmpty() -> message("Dit is geen QR-code voor tweestapsverificatie")
-            found.size == 1 -> setDraft(found.first())
-            else -> addAll(found)
+            found.size > 1 -> addAll(found)
+            _state.value.vault.visible.any {
+                it.sameCode(found.first()) && it.issuer.equals(found.first().issuer, true) && it.account.equals(found.first().account, true)
+            } -> message("Deze code staat er al in")
+            else -> setDraft(found.first())
         }
     }
 
@@ -379,6 +431,138 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // ---- Synchroniseren met de NAS ----
+
+    private fun startSyncTimer() {
+        syncTimer?.cancel()
+        syncTimer = viewModelScope.launch {
+            sync(manual = false)
+            while (true) {
+                delay(SYNC_EVERY_MS)
+                sync(manual = false)
+            }
+        }
+    }
+
+    /**
+     * Koppelen met de NAS. [code] leeg = eerste toestel: er wordt een nieuwe koppelcode gemaakt en op de NAS
+     * vastgelegd. Anders de koppelcode van een toestel dat al gekoppeld is.
+     */
+    fun syncConnect(address: String, code: String) {
+        val k = key ?: return
+        if (_state.value.sync.busy) return
+        val url = SyncSettings.normalizeUrl(address)
+        val first = code.isBlank()
+        when {
+            url.isEmpty() -> {
+                _state.update { it.copy(sync = it.sync.copy(status = "Vul het adres van de NAS in.", problem = true)) }
+                return
+            }
+            !first && !SyncKeys.isValid(code) -> {
+                _state.update { it.copy(sync = it.sync.copy(status = "De koppelcode is 20 tekens (letters en cijfers 2–7).", problem = true)) }
+                return
+            }
+        }
+        _state.update { it.copy(sync = it.sync.copy(busy = true, status = "Bezig met koppelen…", problem = false)) }
+        viewModelScope.launch {
+            try {
+                val useCode = if (first) SyncKeys.newCode() else SyncKeys.format(code)
+                withContext(Dispatchers.IO) {
+                    val client = SyncClient(HttpTransport(url), SyncKeys.fromCode(useCode))
+                    if (first) client.pair()
+                    client.check()
+                }
+                if (key !== k) return@launch
+                val settings = SyncSettings(url, SyncKeys.normalize(useCode))
+                syncSettings = settings
+                updateFile { it.withSyncSettings(k, settings) }
+                _state.update {
+                    it.copy(sync = SyncUi(configured = true, url = url, code = settings.code, status = "Gekoppeld"))
+                }
+                startSyncTimer()
+            } catch (e: SyncException) {
+                _state.update { it.copy(sync = it.sync.copy(busy = false, status = e.message ?: "Koppelen mislukt.", problem = true)) }
+            } catch (e: Exception) {
+                _state.update { it.copy(sync = it.sync.copy(busy = false, status = "Koppelen mislukt: ${e.message}", problem = true)) }
+            }
+        }
+    }
+
+    fun syncDisconnect() {
+        val k = key ?: return
+        syncSettings = null
+        syncTimer?.cancel()
+        syncSoon?.cancel()
+        updateFile { it.withSyncSettings(k, null) }
+        _state.update { it.copy(sync = SyncUi(), message = "Synchronisatie staat uit op dit toestel") }
+    }
+
+    fun syncNow() {
+        viewModelScope.launch { sync(manual = true) }
+    }
+
+    /**
+     * Eén ronde: ophalen, samenvoegen, terugsturen. Niet bereikbaar (niet thuis, geen VPN) is geen fout:
+     * de volgende ronde probeert het opnieuw.
+     */
+    private suspend fun sync(manual: Boolean) {
+        val settings = syncSettings ?: return
+        val k = key ?: return
+        if (syncRunning) {
+            syncAgain = true
+            return
+        }
+        syncRunning = true
+        _state.update { it.copy(sync = it.sync.copy(busy = true)) }
+        try {
+            val local = _state.value.vault
+            val result = withContext(Dispatchers.IO) {
+                SyncClient(HttpTransport(settings.url), SyncKeys.fromCode(settings.code)).sync(local)
+            }
+            if (key === k && syncSettings == settings) {
+                // Intussen kan er op dit toestel iets gewijzigd zijn: dat blijft staan
+                val current = _state.value.vault
+                val merged = current.merge(result.vault)
+                if (!merged.sameContent(current)) {
+                    _state.update { it.copy(vault = merged) }
+                    updateFile { it.write(k, merged) }
+                }
+                val time = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm"))
+                _state.update {
+                    it.copy(
+                        sync = it.sync.copy(busy = false, status = "Gesynchroniseerd om $time", problem = false),
+                        message = if (manual) "Gesynchroniseerd met de NAS" else it.message
+                    )
+                }
+            }
+        } catch (e: SyncException) {
+            val away = e.kind == SyncException.Kind.UNREACHABLE
+            if (key === k) {
+                _state.update {
+                    it.copy(
+                        sync = it.sync.copy(
+                            busy = false,
+                            status = if (away) "NAS nu niet bereikbaar (alleen thuis of via VPN)" else (e.message ?: "Synchroniseren mislukt"),
+                            problem = !away
+                        ),
+                        message = if (manual) (e.message ?: "Synchroniseren mislukt") else it.message
+                    )
+                }
+            }
+        } catch (e: Exception) {
+            if (key === k) {
+                _state.update { it.copy(sync = it.sync.copy(busy = false, status = "Synchroniseren mislukt: ${e.message}", problem = true)) }
+            }
+        } finally {
+            syncRunning = false
+            if (key !== k) _state.update { it.copy(sync = it.sync.copy(busy = false)) }
+        }
+        if (syncAgain) {
+            syncAgain = false
+            sync(manual = false)
+        }
+    }
+
     // ---- Instellingen ----
 
     fun setLockDelay(seconds: Int) {
@@ -395,5 +579,6 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
         private const val PREF_LOCK_DELAY = "lock_delay"
         private const val PREF_CLIP_SECONDS = "clip_seconds"
         private const val MAX_IMPORT_BYTES = 20 * 1024 * 1024
+        private const val SYNC_EVERY_MS = 120_000L
     }
 }

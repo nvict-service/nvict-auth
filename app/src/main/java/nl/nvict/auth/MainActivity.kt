@@ -29,9 +29,8 @@ import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.google.mlkit.vision.barcode.common.Barcode
-import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
-import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
+import com.journeyapps.barcodescanner.ScanContract
+import com.journeyapps.barcodescanner.ScanOptions
 import nl.nvict.auth.ui.AuthRoot
 import nl.nvict.auth.ui.Host
 import nl.nvict.auth.ui.IconImages
@@ -77,6 +76,13 @@ class MainActivity : FragmentActivity() {
         val result = imageResult
         imageResult = null
         if (uri != null) result?.invoke(IconImages.fromUri(this, uri))
+    }
+
+    /** Eigen scanscherm (ZXing): de QR-code wordt in de app zelf gelezen. */
+    private val qrScanner = registerForActivityResult(ScanContract()) { result ->
+        externalOpen = false
+        val text = result.contents
+        if (text != null) vm.scanned(text)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -202,18 +208,18 @@ class MainActivity : FragmentActivity() {
 
     private fun scanQr() {
         externalOpen = true
-        val options = GmsBarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build()
-        GmsBarcodeScanning.getClient(this, options).startScan()
-            .addOnSuccessListener { code ->
-                externalOpen = false
-                val text = code.rawValue
-                if (text != null) vm.scanned(text) else vm.message("De QR-code is niet te lezen")
-            }
-            .addOnCanceledListener { externalOpen = false }
-            .addOnFailureListener { e ->
-                externalOpen = false
-                vm.message("Scannen lukt nu niet (${e.message}). Probeer het zo opnieuw of voer de sleutel handmatig in.")
-            }
+        val options = ScanOptions()
+            .setDesiredBarcodeFormats(ScanOptions.QR_CODE)
+            .setPrompt("Richt de camera op de QR-code")
+            .setBeepEnabled(false)
+            .setBarcodeImageEnabled(false)
+            .setOrientationLocked(true)
+        try {
+            qrScanner.launch(options)
+        } catch (e: Exception) {
+            externalOpen = false
+            vm.message("De camera is niet te openen. Voer de sleutel handmatig in.")
+        }
     }
 
     private fun copyCode(code: String) {

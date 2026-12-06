@@ -1,0 +1,26 @@
+# NVict Auth - synchronisatie via de NAS (Container Manager > Project).
+# Alleen voor het thuisnetwerk en VPN: poort 8477 NIET doorsturen in de router en NIET in de reverse proxy zetten.
+services:
+  nvict-auth-sync:
+    image: python:3.12-alpine
+    container_name: nvict-auth-sync
+    restart: unless-stopped
+    # Netwerk van de NAS zelf, zodat de server het echte adres van het toestel ziet en alleen lokale adressen toelaat
+    network_mode: host
+    command: ["python", "-u", "/app/server.py"]
+    environment:
+      PORT: "8477"
+      # Alleen luisteren op één adres van de NAS? Vul dat hier in (bijvoorbeeld 192.168.1.50). 0.0.0.0 = alle.
+      BIND: "0.0.0.0"
+      DATA_DIR: "/data"
+    volumes:
+      - ./server.py:/app/server.py:ro
+      - ./data:/data
+    read_only: true
+    cap_drop:
+      - ALL
+    # Nodig om in de map data te schrijven als die via File Station is aangemaakt
+    cap_add:
+      - DAC_OVERRIDE
+    security_opt:
+      - no-new-privileges:true

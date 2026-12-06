@@ -8,8 +8,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -24,9 +28,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import nl.nvict.auth.AuthViewModel
+import nl.nvict.auth.core.SyncKeys
 
 @Composable
 fun SettingsScreen(
@@ -39,10 +47,17 @@ fun SettingsScreen(
     onClipSeconds: (Int) -> Unit,
     onExport: (password: String) -> Unit,
     onImport: () -> Unit,
+    onSyncConnect: (address: String, code: String) -> Unit,
+    onSyncNow: () -> Unit,
+    onSyncOff: () -> Unit,
     onBack: () -> Unit
 ) {
     var changingCode by remember { mutableStateOf(false) }
     var exporting by remember { mutableStateOf(false) }
+    var syncSetup by remember { mutableStateOf(false) }
+    var showPairCode by remember { mutableStateOf(false) }
+    var syncOff by remember { mutableStateOf(false) }
+    val sync = state.sync
 
     Column(Modifier.fillMaxSize()) {
         AppHeader("Instellingen", onBack = onBack)
@@ -78,6 +93,36 @@ fun SettingsScreen(
                 )
             }
 
+            SectionTitle("Synchroniseren met de NAS")
+            AppCard {
+                Column {
+                    if (sync.configured) {
+                        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+                            Text(sync.url, color = NVictColors.Text)
+                            if (sync.status.isNotEmpty()) {
+                                Text(
+                                    if (sync.busy) "Bezig met synchroniseren…" else sync.status,
+                                    color = if (sync.problem) NVictColors.Overdue else NVictColors.TextMuted, fontSize = 12.sp
+                                )
+                            }
+                        }
+                        Line()
+                        LinkRow("Nu synchroniseren") { onSyncNow() }
+                        Line()
+                        LinkRow("Koppelcode tonen", "Nodig om een ander toestel te koppelen") { showPairCode = true }
+                        Line()
+                        LinkRow("Synchronisatie uitzetten") { syncOff = true }
+                    } else {
+                        LinkRow("Instellen", "Dezelfde codes op je telefoon en pc, via je eigen NAS") { syncSetup = true }
+                    }
+                }
+            }
+            Text(
+                "Werkt alleen op je thuisnetwerk of via VPN. De NAS bewaart de kluis versleuteld en kan hem zelf niet lezen. " +
+                    "Buiten de deur werken je codes gewoon; wijzigingen gaan mee zodra de NAS weer bereikbaar is.",
+                color = NVictColors.TextMuted, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp)
+            )
+
             SectionTitle("Back-up")
             AppCard {
                 Column {
@@ -99,7 +144,8 @@ fun SettingsScreen(
                     val count = state.vault.visible.size
                     Text(if (count == 1) "1 code in de kluis" else "$count codes in de kluis", color = NVictColors.TextMuted, fontSize = 13.sp)
                     Text(
-                        "De codes staan versleuteld op dit toestel. De app heeft geen toegang tot internet.",
+                        "De codes staan versleuteld op dit toestel. De app maakt alleen verbinding met je eigen NAS, " +
+                            "en alleen als je synchroniseren hebt ingesteld.",
                         color = NVictColors.TextMuted, fontSize = 13.sp
                     )
                 }
@@ -112,6 +158,44 @@ fun SettingsScreen(
             busy = state.busy,
             onConfirm = onChangeCode,
             onClose = { changingCode = false }
+        )
+    }
+
+    if (syncSetup) {
+        SyncSetupDialog(
+            sync = sync,
+            onConnect = onSyncConnect,
+            onClose = { syncSetup = false }
+        )
+    }
+
+    if (showPairCode) {
+        AlertDialog(
+            onDismissRequest = { showPairCode = false },
+            title = { Text("Koppelcode") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SelectionContainer {
+                        Text(SyncKeys.format(sync.code), color = NVictColors.Cyan, fontFamily = FontFamily.Monospace, fontSize = 18.sp)
+                    }
+                    Text(
+                        "Vul deze code in op het andere toestel, samen met het adres van de NAS. Wie deze code heeft én bij " +
+                            "je NAS kan, kan je codes lezen: deel hem met niemand.",
+                        color = NVictColors.TextSecondary, fontSize = 13.sp
+                    )
+                }
+            },
+            confirmButton = { TextButton(onClick = { showPairCode = false }) { Text("Sluiten") } }
+        )
+    }
+
+    if (syncOff) {
+        AlertDialog(
+            onDismissRequest = { syncOff = false },
+            title = { Text("Synchronisatie uitzetten?") },
+            text = { Text("Dit toestel synchroniseert dan niet meer. De codes blijven op dit toestel staan, en ook op de NAS en je andere toestellen.") },
+            confirmButton = { TextButton(onClick = { syncOff = false; onSyncOff() }) { Text("Uitzetten", color = NVictColors.Overdue) } },
+            dismissButton = { TextButton(onClick = { syncOff = false }) { Text("Annuleren") } }
         )
     }
 
@@ -172,5 +256,51 @@ private fun ChangeCodeDialog(busy: Boolean, onConfirm: (old: String, new: String
         },
         confirmButton = { TextButton(onClick = { sent = true; onConfirm(old, first) }, enabled = ready) { Text("Wijzigen") } },
         dismissButton = { TextButton(onClick = onClose, enabled = !busy) { Text("Annuleren") } }
+    )
+}
+
+/** Koppelen met de NAS: adres, en óf een nieuwe koppeling (eerste toestel) óf de koppelcode van een ander toestel. */
+@Composable
+private fun SyncSetupDialog(sync: AuthViewModel.SyncUi, onConnect: (address: String, code: String) -> Unit, onClose: () -> Unit) {
+    var address by rememberSaveable { mutableStateOf("") }
+    var first by rememberSaveable { mutableStateOf(true) }
+    var code by rememberSaveable { mutableStateOf("") }
+    // Gelukt: het venster sluit vanzelf
+    LaunchedEffect(sync.configured) { if (sync.configured) onClose() }
+    val ready = address.isNotBlank() && (first || SyncKeys.isValid(code)) && !sync.busy
+    AlertDialog(
+        onDismissRequest = { if (!sync.busy) onClose() },
+        title = { Text("Synchroniseren instellen") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = address, onValueChange = { address = it }, label = { Text("Adres van de NAS (bijv. 192.168.1.50)") },
+                    singleLine = true, enabled = !sync.busy,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(Modifier.fillMaxWidth().clickable(enabled = !sync.busy) { first = true }, verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(selected = first, onClick = { first = true }, enabled = !sync.busy)
+                    Text("Dit is het eerste toestel (nieuwe koppeling)", color = NVictColors.Text)
+                }
+                Row(Modifier.fillMaxWidth().clickable(enabled = !sync.busy) { first = false }, verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(selected = !first, onClick = { first = false }, enabled = !sync.busy)
+                    Text("Ik heb een koppelcode van een ander toestel", color = NVictColors.Text)
+                }
+                if (!first) {
+                    OutlinedTextField(
+                        value = code, onValueChange = { code = it }, label = { Text("Koppelcode") },
+                        singleLine = true, enabled = !sync.busy,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, capitalization = KeyboardCapitalization.Characters),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+                if (sync.status.isNotEmpty() && (sync.busy || sync.problem)) {
+                    Text(sync.status, color = if (sync.problem) NVictColors.Overdue else NVictColors.TextSecondary, fontSize = 13.sp)
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onConnect(address, if (first) "" else code) }, enabled = ready) { Text("Koppelen") } },
+        dismissButton = { TextButton(onClick = onClose, enabled = !sync.busy) { Text("Annuleren") } }
     )
 }

@@ -70,7 +70,9 @@ data class VaultFile(
     val byCode: ByteArray,
     val bioIv: ByteArray?,
     val byBio: ByteArray?,
-    val data: ByteArray
+    val data: ByteArray,
+    /** Instellingen van dit toestel die geheim moeten blijven (synchronisatie), versleuteld met de kluissleutel. */
+    val settings: ByteArray? = null
 ) {
     val hasBio: Boolean get() = bioIv != null && byBio != null
 
@@ -87,7 +89,28 @@ data class VaultFile(
             put("byBio", VaultCrypto.b64(byBio))
         }
         put("data", VaultCrypto.b64(data))
+        if (settings != null) put("settings", VaultCrypto.b64(settings))
     }.toString()
+
+    /** Adres van de NAS en koppelcode, of null als synchroniseren niet is ingesteld (of niet te lezen is). */
+    fun syncSettings(key: ByteArray): SyncSettings? {
+        val sealed = settings ?: return null
+        return try {
+            val o = VaultJson.parse(String(VaultCrypto.open(key, sealed), Charsets.UTF_8)) ?: return null
+            val url = o.str("syncUrl")
+            val code = o.str("syncCode")
+            if (url.isNotEmpty() && SyncKeys.isValid(code)) SyncSettings(url, code) else null
+        } catch (e: GeneralSecurityException) {
+            null
+        }
+    }
+
+    fun withSyncSettings(key: ByteArray, sync: SyncSettings?): VaultFile =
+        if (sync == null) copy(settings = null)
+        else copy(settings = VaultCrypto.seal(key, buildJsonObject {
+            put("syncUrl", sync.url)
+            put("syncCode", SyncKeys.normalize(sync.code))
+        }.toString().toByteArray(Charsets.UTF_8)))
 
     /** Kluissleutel via de code. Duurt even (PBKDF2); niet op de hoofdthread aanroepen. */
     fun unlock(code: CharArray): ByteArray {
@@ -154,7 +177,8 @@ data class VaultFile(
                     byCode = VaultCrypto.unb64(o.str("byCode")),
                     bioIv = if (bioIv.isNotEmpty() && byBio.isNotEmpty()) VaultCrypto.unb64(bioIv) else null,
                     byBio = if (bioIv.isNotEmpty() && byBio.isNotEmpty()) VaultCrypto.unb64(byBio) else null,
-                    data = VaultCrypto.unb64(o.str("data"))
+                    data = VaultCrypto.unb64(o.str("data")),
+                    settings = o.str("settings").takeIf { it.isNotEmpty() }?.let { VaultCrypto.unb64(it) }
                 )
             } catch (e: IllegalArgumentException) {
                 throw VaultException("Het kluisbestand is beschadigd.")

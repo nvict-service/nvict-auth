@@ -61,19 +61,32 @@ private fun OpenRoot(vm: AuthViewModel, state: AuthViewModel.UiState, host: Host
     var screen by remember { mutableStateOf(Screen.LIST) }
     var editing by remember { mutableStateOf<Entry?>(null) }
     var editingNew by remember { mutableStateOf(false) }
+    // Bij het scannen van veel codes achter elkaar: de laatst gekozen groep staat alvast ingevuld
+    var lastGroup by remember { mutableStateOf("") }
+    var scanned by remember { mutableStateOf(false) }
 
     // Een gescande code gaat eerst naar het invoerscherm (groep en logo kiezen)
     LaunchedEffect(state.draft) {
         val draft = state.draft
         if (draft != null) {
-            editing = draft
+            editing = if (draft.groupId.isEmpty() && state.vault.group(lastGroup) != null) draft.copy(groupId = lastGroup) else draft
             editingNew = true
+            scanned = true
             screen = Screen.EDIT
             vm.setDraft(null)
         }
     }
 
     BackHandler(enabled = screen != Screen.LIST) { screen = Screen.LIST }
+
+    val saveAndScan: ((Entry) -> Unit)? = if (editingNew && scanned) {
+        { saved: Entry ->
+            vm.saveEntry(saved)
+            lastGroup = saved.groupId
+            screen = Screen.LIST
+            host.scanQr()
+        }
+    } else null
 
     val entry = editing
     when {
@@ -84,8 +97,10 @@ private fun OpenRoot(vm: AuthViewModel, state: AuthViewModel.UiState, host: Host
                 groups = state.vault.visibleGroups,
                 onSave = { saved ->
                     vm.saveEntry(saved)
+                    lastGroup = saved.groupId
                     screen = Screen.LIST
                 },
+                onSaveAndScan = saveAndScan,
                 onNewGroup = { name ->
                     val group = Group(name = name)
                     vm.change { v, t -> v.saveGroup(group, t) }
@@ -112,6 +127,9 @@ private fun OpenRoot(vm: AuthViewModel, state: AuthViewModel.UiState, host: Host
             onClipSeconds = vm::setClipSeconds,
             onExport = host.exportBackup,
             onImport = host.pickImport,
+            onSyncConnect = vm::syncConnect,
+            onSyncNow = vm::syncNow,
+            onSyncOff = vm::syncDisconnect,
             onBack = { screen = Screen.LIST }
         )
         else -> ListScreen(
@@ -120,6 +138,7 @@ private fun OpenRoot(vm: AuthViewModel, state: AuthViewModel.UiState, host: Host
             onEdit = { e ->
                 editing = e
                 editingNew = false
+                scanned = false
                 screen = Screen.EDIT
             },
             onDelete = { e -> vm.deleteEntry(e.id) },
@@ -127,6 +146,7 @@ private fun OpenRoot(vm: AuthViewModel, state: AuthViewModel.UiState, host: Host
             onManual = {
                 editing = Entry()
                 editingNew = true
+                scanned = false
                 screen = Screen.EDIT
             },
             onImport = host.pickImport,

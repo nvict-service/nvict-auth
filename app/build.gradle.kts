@@ -80,6 +80,6 @@ dependencies {
     implementation("androidx.biometric:biometric:1.1.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
 
-    // QR-code scannen via Google Play-services: geen camerarecht in de app nodig
-    implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
+    // QR-code scannen in de app zelf met de open bibliotheek ZXing (geen Google Play-services, niets verlaat het toestel)
+    implementation("com.journeyapps:zxing-android-embedded:4.3.0")
 }

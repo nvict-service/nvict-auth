@@ -1,8 +1,8 @@
 # NVict Auth — overdracht voor een nieuwe sessie
 
 Eigen 2FA-app van Neil Verschoore (NVict Service), ter vervanging van Authy: tijdcodes (TOTP) met groepen, een logo per
-code, tikken = kopiëren, versleutelde kluis, openen met de vingerafdruk (code als reserve) en een versleutelde back-up.
-Gestart 06-12-2026.
+code, tikken = kopiëren, versleutelde kluis, openen met de vingerafdruk (code als reserve), een versleutelde back-up en
+synchroniseren via de eigen NAS (alleen thuisnetwerk/VPN). Gestart 06-12-2026.
 
 > **Werkwijze met Neil** (zelfde als `nvict-planning`): communicatie in het Nederlands; code in één keer definitief.
 > Release-link altijd als `https://github.com/nvict-service/nvict-auth/releases/tag/v1.0.N` (geen directe downloadlink).
@@ -13,7 +13,8 @@ Gestart 06-12-2026.
 ## Repo en build
 
 - Repo `nvict-service/nvict-auth` (privé), branch `main`. Elke push naar `main` bouwt via GitHub Actions
-  (`.github/workflows/build.yml`): `:core:test :app:assembleRelease` → `NVictAuth-1.0.N.apk` in release `v1.0.<run_number>`;
+  (`.github/workflows/build.yml`): `:core:test :app:assembleRelease` → `NVictAuth-1.0.N.apk` en `NVictAuth-NAS-1.0.N.zip`
+  (de map `nas/`) in release `v1.0.<run_number>`; de tests draaien tegen de echte `nas/server.py` (`NVA_SYNC_TEST_URL`);
   alleen de nieuwste release blijft staan. Commit zonder build: `[skip ci]` in het commitbericht.
 - Compilefouten: bij een mislukte build staan de foutregels als commit-comment
   (`gh api repos/nvict-service/nvict-auth/commits/<sha>/comments --jq '.[].body'`).
@@ -33,26 +34,43 @@ Gestart 06-12-2026.
     een willekeurige kluissleutel, die verpakt is met de sleutel uit de code en — als de vingerafdruk aan staat — met een
     sleutel uit de Android Keystore); `Backup` (los bestand `.nvauth` met eigen wachtwoord).
   - `OtpAuth.kt`: `otpauth://totp/…` lezen/schrijven en de exportcodes van Google Authenticator (`otpauth-migration://`).
-  - Tests: `CoreTest` (testwaarden uit de RFC's, versleuteling heen en terug, verkeerde code, samenvoegen).
+  - `Sync.kt`: `SyncKeys` (koppelcode van 20 tekens → `auth`- en `enc`-sleutel via HMAC met twee labels), `SyncSettings`
+    (adres + koppelcode; staat versleuteld in het kluisbestand: `VaultFile.settings`), `LocalAddress` (alleen lokale en
+    VPN-adressen, al het andere wordt niet benaderd), `SyncTransport`/`HttpTransport`, `SyncClient` (`pair`, `check`,
+    `sync` = ophalen → `Vault.merge` → terugsturen als de NAS iets mist; 409 = opnieuw).
+  - Tests: `CoreTest` (testwaarden uit de RFC's, versleuteling heen en terug, verkeerde code, samenvoegen) en `SyncTest`
+    (nagebootste NAS, twee toestellen, conflict, fouten; `realServer` tegen `nas/server.py` als `NVA_SYNC_TEST_URL` gezet is).
 - `:app` (Android, Compose, Material 3, kleuren `ui/Theme.kt` = huisstijl van de NVict-apps):
   - `AuthViewModel`: toestanden SETUP / LOCKED / OPEN; alles wat het kluisbestand wijzigt loopt in volgorde over één
     schrijfthread; de kluissleutel staat alleen in het geheugen zolang de app open is.
   - `BioKey`: Keystore-sleutel (AES-GCM, alleen na sterke biometrie, vervalt als de vingerafdrukken wijzigen → dan één keer
     de code en opnieuw aanzetten).
   - `MainActivity`: `FLAG_SECURE`, vergrendelen bij sluiten (instelbaar: meteen / 1 min / 5 min), BiometricPrompt met
-    CryptoObject, QR-scanner van Google Play-services (geen camerarecht), klembord (gemarkeerd als gevoelig, gewist na 30 s).
+    CryptoObject, eigen QR-scanner met ZXing (`zxing-android-embedded`, camerarecht; bewust geen Google Play-services,
+    wens Neil 06-12-2026), klembord (gemarkeerd als gevoelig, gewist na 30 s).
+  - Synchroniseren (`AuthViewModel.syncConnect/syncNow/syncDisconnect`, privé `sync`): bij het openen, 3 s na een
+    wijziging, elke 2 minuten zolang de app open is en handmatig. Niet bereikbaar = geen fout. Het resultaat wordt
+    samengevoegd met wat er intussen lokaal gewijzigd is. UI: Instellingen › Synchroniseren met de NAS.
+  - Veel codes overzetten: na een scan de knop "Opslaan en volgende scannen"; de laatst gekozen groep staat alvast ingevuld.
   - Schermen in `ui/`: `LockScreens`, `ListScreen` (tabbladen per groep, zoeken, tikken = kopiëren, lang drukken =
     bewerken/verwijderen), `EditScreen`, `GroupsScreen`, `SettingsScreen`.
-- **Geen INTERNET-recht** in fase 1. `allowBackup=false`: de kluis gaat niet mee in de Android-back-up.
+- INTERNET-recht alleen voor de NAS (`usesCleartextTraffic`, want http op het thuisnetwerk; de inhoud is al versleuteld
+  en `LocalAddress` weigert elk niet-lokaal adres). `allowBackup=false`: de kluis gaat niet mee in de Android-back-up.
+- `nas/`: `server.py` (alleen de standaardbibliotheek van Python; `GET /health`, `POST /setup` eerste koppeling,
+  ondertekend: `GET /status`, `GET /vault`, `PUT /vault` met `base` = verwachte versie, anders 409; bewaart
+  `data/auth.key`, `data/vault.json`, `data/history/` laatste 30; weigert adressen buiten `ALLOW`), `docker-compose.yml`
+  (host-netwerk, poort 8477), `LEESMIJ.md` (installatie in Container Manager). Handtekening: HMAC-SHA256 over
+  `methode\npad\ntijd\nsha256(body)` in `X-NVA-Sign`, tijd in `X-NVA-Time` (max. 5 min verschil).
 - Logo per code: beginletter (standaard), symbool (`e:<emoji>`) of eigen afbeelding (`i:<base64 webp 96 px>`), in de kluis.
 
 ## Plan
 
-1. **Fase 1 (deze versie):** Android-app zoals hierboven.
-2. **Fase 2:** synchroniseren via de NAS, alleen bereikbaar op het thuisnetwerk of via VPN (niet via de reverse proxy);
-   de NAS bewaart alleen de versleutelde kluis; samenvoegen met `Vault.merge`. Los Windows-programma (Compose Desktop op
-   `:core`), te openen met Windows Hello. Dan komt er wel netwerktoegang in de app (alleen het lokale adres).
-3. Passkeys: bewust niet (besluit Neil 06-12-2026).
+1. **Fase 1 (v1.0.1, 06-12-2026):** Android-app zoals hierboven. Gebouwd, niet op een toestel getest bij oplevering.
+2. **Fase 2a (06-12-2026):** eigen QR-scanner, synchroniseren via de NAS (server + app). De server is lokaal en in de
+   build getest tegen de kern; **niet getest op de echte NAS en niet in de app op een toestel**.
+3. **Fase 2b (nog te doen):** los Windows-programma (Compose Desktop op `:core`, zelfde synchronisatie), te openen met
+   Windows Hello.
+4. Passkeys: bewust niet (besluit Neil 06-12-2026).
 
 ## Overzetten uit Authy
 
