@@ -6,6 +6,8 @@ De NAS kan de kluis niet lezen: de sleutel zit in de koppelcode en die staat all
 ## Installeren (Synology, Container Manager)
 
 1. Maak in File Station de map `docker/nvict-auth` en zet daar `server.py` en `docker-compose.yml` in.
+   Maak in die map ook een lege map `data` (Synology maakt die niet zelf aan; zonder die map start de container niet:
+   "Bind mount failed: … data does not exist").
 2. Container Manager › **Project** › **Maken**: naam `nvict-auth`, pad = de map `docker/nvict-auth`,
    "bestaande docker-compose.yml gebruiken". Volgende stappen overslaan (geen webportaal) en starten.
 3. Controleren: open op een pc in het thuisnetwerk `http://<adres van de NAS>:8477/health`.
