@@ -138,7 +138,7 @@ synchroniseren via de eigen NAS (alleen thuisnetwerk/VPN). Android-app en Window
 1. **Fase 1 (v1.0.1, 06-12-2026):** Android-app zoals hierboven. Gebouwd, niet op een toestel getest bij oplevering.
 2. **Fase 2a (06-12-2026):** eigen QR-scanner, synchroniseren via de NAS (server + app). De server is lokaal en in de
    build getest tegen de kern; **niet getest op de echte NAS en niet in de app op een toestel**.
-3. **Fase 2b (v1.0.6, 06-12-2026):** Windows-programma, zie "Windows-programma" hieronder. Gebouwd, **niets ervan op een pc getest**.
+3. **Fase 2b (v1.0.6, 06-12-2026):** Windows-programma, zie "Windows-programma" hierboven. Gebouwd, **niets ervan op een pc getest**.
 4. Passkeys: bewust niet (besluit Neil 06-12-2026).
 
 ## Overzetten uit Authy
