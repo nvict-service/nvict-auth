@@ -10,6 +10,11 @@
 
     <uses-feature android:name="android.hardware.camera" android:required="false" />
 
+    <!-- IDP lite (klant kiezen bij een code) -->
+    <queries>
+        <package android:name="nl.nvict.idplite" />
+    </queries>
+
     <!-- De kluis gaat niet mee in de back-up van Android of naar een ander toestel; daarvoor is de eigen
          versleutelde back-up in de app. -->
     <application
@@ -25,10 +30,16 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:launchMode="singleTop"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- Vanuit IDP lite: de codes van één klant tonen (de kluis moet nog steeds geopend worden) -->
+            <intent-filter>
+                <action android:name="nl.nvict.auth.action.SHOW_CLIENT" />
+                <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
 

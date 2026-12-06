@@ -33,6 +33,10 @@ data class Entry(
     val note: String = "",
     /** Tijdstip waarop de code in de prullenbak is gezet (0 = niet in de prullenbak). */
     val trashedAt: Long = 0,
+    /** Klant bij wie deze code hoort: Klant-id uit IDP lite (debiteur- of crediteurnummer); leeg = geen klant. */
+    val clientId: String = "",
+    /** Naam van die klant zoals IDP lite hem gaf, om te tonen en op te zoeken. */
+    val clientName: String = "",
     val updatedAt: Long = 0,
     val deleted: Boolean = false
 ) {
@@ -129,11 +133,23 @@ data class Vault(val entries: List<Entry> = emptyList(), val groups: List<Group>
 
     fun inGroup(groupId: String): List<Entry> = visible.filter { it.groupId == groupId }
 
+    /** Codes van één klant (op Klant-id, hoofdletters maken niet uit). */
+    fun forClient(clientId: String): List<Entry> {
+        val id = clientId.trim()
+        return if (id.isEmpty()) emptyList() else visible.filter { it.clientId.equals(id, ignoreCase = true) }
+    }
+
+    fun setClient(ids: Set<String>, clientId: String, clientName: String, now: Long): Vault = copy(entries = entries.map {
+        if (it.id in ids && !it.deleted && (it.clientId != clientId.trim() || it.clientName != clientName.trim())) {
+            it.copy(clientId = clientId.trim(), clientName = clientName.trim(), updatedAt = now)
+        } else it
+    })
+
     fun search(query: String, within: List<Entry> = visible): List<Entry> {
         val words = query.trim().lowercase().split(Regex("\\s+")).filter { it.isNotEmpty() }
         if (words.isEmpty()) return within
         return within.filter { e ->
-            val text = (e.issuer + " " + e.account + " " + (group(e.groupId)?.name ?: "")).lowercase()
+            val text = (e.issuer + " " + e.account + " " + (group(e.groupId)?.name ?: "") + " " + e.clientName + " " + e.clientId).lowercase()
             words.all { it in text }
         }
     }
@@ -234,8 +250,11 @@ private const val DAY_MS = 24L * 60 * 60 * 1000
 
 /** De kluis als JSON (alleen binnen de versleutelde bestanden). */
 object VaultJson {
-    /** 2 = met favoriet, eigen volgorde, notitie, prullenbak en groepskleur (een oudere app zou die weggooien). */
-    const val VERSION = 2
+    /**
+     * 2 = met favoriet, eigen volgorde, notitie, prullenbak en groepskleur; 3 = met klant (Klant-id en naam uit IDP lite).
+     * Oudere versies blijven leesbaar; een oudere app weigert een nieuwere kluis, omdat hij de nieuwe velden zou weggooien.
+     */
+    const val VERSION = 3
     private val json = Json { ignoreUnknownKeys = true }
 
     fun encode(vault: Vault): String = buildJsonObject {
@@ -256,6 +275,8 @@ object VaultJson {
                     put("sort", e.sort)
                     put("note", e.note)
                     put("trashed", e.trashedAt)
+                    put("client", e.clientId)
+                    put("clientName", e.clientName)
                     put("updated", e.updatedAt)
                     put("deleted", e.deleted)
                 })
@@ -295,6 +316,8 @@ object VaultJson {
                     sort = e.long("sort"),
                     note = e.str("note"),
                     trashedAt = e.long("trashed"),
+                    clientId = e.str("client"),
+                    clientName = e.str("clientName"),
                     updatedAt = e.long("updated"),
                     deleted = e.bool("deleted")
                 )

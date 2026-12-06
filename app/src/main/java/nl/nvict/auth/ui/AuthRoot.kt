@@ -20,6 +20,7 @@ class Host(
     val version: String,
     val scanQr: () -> Unit,
     val scanImage: () -> Unit,
+    val pickClient: ((id: String, name: String) -> Unit) -> Unit,
     val pickImport: () -> Unit,
     val exportBackup: (password: String) -> Unit,
     val pickImage: ((String?) -> Unit) -> Unit,
@@ -71,7 +72,10 @@ private fun OpenRoot(vm: AuthViewModel, state: AuthViewModel.UiState, host: Host
     LaunchedEffect(state.draft) {
         val draft = state.draft
         if (draft != null) {
-            editing = if (draft.groupId.isEmpty() && state.vault.group(lastGroup) != null) draft.copy(groupId = lastGroup) else draft
+            val grouped = if (draft.groupId.isEmpty() && state.vault.group(lastGroup) != null) draft.copy(groupId = lastGroup) else draft
+            // Geopend vanuit IDP lite bij een klant: een nieuwe code hoort alvast bij die klant
+            val client = state.clientFilter
+            editing = if (client != null && grouped.clientId.isEmpty()) grouped.copy(clientId = client.id, clientName = client.name) else grouped
             editingNew = true
             scanned = true
             screen = Screen.EDIT
@@ -111,6 +115,7 @@ private fun OpenRoot(vm: AuthViewModel, state: AuthViewModel.UiState, host: Host
                 onSaveAndScan = saveAndScan,
                 onNewGroup = newGroup,
                 onPickImage = host.pickImage,
+                onPickClient = host.pickClient,
                 onCancel = { screen = Screen.LIST }
             )
         }
@@ -159,13 +164,16 @@ private fun OpenRoot(vm: AuthViewModel, state: AuthViewModel.UiState, host: Host
                 trash = vm::trash,
                 favorite = vm::setFavorite,
                 move = vm::moveToGroup,
+                client = { ids -> host.pickClient { id, name -> vm.setClient(ids, id, name) } },
+                clearClient = vm::clearClient,
                 newGroup = newGroup,
                 reorder = vm::reorder,
                 sortCustom = vm::setSortCustom,
                 scan = host.scanQr,
                 scanImage = host.scanImage,
                 manual = {
-                    editing = Entry()
+                    val client = state.clientFilter
+                    editing = if (client != null) Entry(clientId = client.id, clientName = client.name) else Entry()
                     editingNew = true
                     scanned = false
                     screen = Screen.EDIT

@@ -351,4 +351,23 @@ class VaultFeaturesTest {
         assertEquals(listOf("Bravo", "Charlie", "Delta"), merged.visible.map { it.issuer })
         assertEquals(listOf("Alfa"), merged.merge(phone).restore(setOf("a"), 200).merge(pc).visible.map { it.issuer }.take(1))
     }
+
+    @Test
+    fun clients() {
+        var v = base().setClient(setOf("a", "c"), " D30012 ", " Voorbeeld BV ", 9)
+        assertEquals(listOf("Alfa", "Charlie"), v.forClient("d30012").map { it.issuer })
+        assertTrue(v.forClient("").isEmpty())
+        assertEquals("Voorbeeld BV", v.entries.first { it.id == "a" }.clientName)
+        assertEquals(9, v.entries.first { it.id == "a" }.updatedAt)
+        assertEquals(1, v.entries.first { it.id == "b" }.updatedAt)
+        assertEquals(listOf("Alfa", "Charlie"), v.search("voorbeeld").map { it.issuer })
+        assertEquals(listOf("Alfa", "Charlie"), v.search("D30012").map { it.issuer })
+        assertEquals(v, VaultJson.decode(VaultJson.encode(v)))
+        // Zelfde klant nog een keer zetten verandert niets; weghalen wel
+        assertEquals(v, v.setClient(setOf("a"), "D30012", "Voorbeeld BV", 10))
+        v = v.setClient(setOf("a"), "", "", 11)
+        assertEquals(listOf("Charlie"), v.forClient("D30012").map { it.issuer })
+        // Een code in de prullenbak telt niet mee
+        assertTrue(v.trash(setOf("c"), 12).forClient("D30012").isEmpty())
+    }
 }

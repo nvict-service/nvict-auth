@@ -51,6 +51,9 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
         val problem: Boolean = false
     )
 
+    /** Klant waarvan de codes getoond worden (geopend vanuit IDP lite). */
+    data class ClientFilter(val id: String, val name: String)
+
     data class UiState(
         val stage: Stage = Stage.LOADING,
         val vault: Vault = Vault(),
@@ -79,7 +82,8 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
         /** Kluis wissen na zoveel foute codes achter elkaar (0 = uit). */
         val wipeAfter: Int = 0,
         /** Foute codes achter elkaar sinds de laatste keer openen. */
-        val failedCodes: Int = 0
+        val failedCodes: Int = 0,
+        val clientFilter: ClientFilter? = null
     ) {
         /** Codes die nog niet in een back-upbestand staan. */
         val notBackedUp: Int get() = vault.visible.count { backedUp == null || it.id !in backedUp }
@@ -400,6 +404,16 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
     fun restore(ids: Set<String>) = change { v, t -> v.restore(ids, t) }
 
     fun emptyTrash() = change { v, t -> v.trashed.fold(v) { acc, e -> acc.delete(e.id, t) } }
+
+    fun setClient(ids: Set<String>, clientId: String, clientName: String) = change { v, t -> v.setClient(ids, clientId, clientName, t) }
+
+    /** Vanuit IDP lite: alleen de codes van deze klant tonen (blijft staan tot hij gesloten wordt). */
+    fun showClient(id: String, name: String) {
+        if (id.isBlank()) return
+        _state.update { it.copy(clientFilter = ClientFilter(id.trim(), name.trim().ifEmpty { id.trim() })) }
+    }
+
+    fun clearClient() = _state.update { it.copy(clientFilter = null) }
 
     fun setFavorite(ids: Set<String>, favorite: Boolean) = change { v, t -> v.setFavorite(ids, favorite, t) }
 

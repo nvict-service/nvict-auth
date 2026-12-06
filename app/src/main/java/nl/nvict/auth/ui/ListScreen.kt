@@ -115,6 +115,10 @@ class ListActions(
     val trash: (Set<String>) -> Unit,
     val favorite: (Set<String>, Boolean) -> Unit,
     val move: (Set<String>, String) -> Unit,
+    /** Klant kiezen in IDP lite voor deze codes. */
+    val client: (Set<String>) -> Unit,
+    /** Terug van de codes van één klant naar alle codes. */
+    val clearClient: () -> Unit,
     val newGroup: (String) -> String,
     val reorder: (List<String>) -> Unit,
     val sortCustom: (Boolean) -> Unit,
@@ -160,8 +164,17 @@ fun ListScreen(state: AuthViewModel.UiState, actions: ListActions, openTab: Stri
         TAB_NONE -> ungrouped
         else -> vault.inGroup(tab)
     }
+    // Geopend vanuit IDP lite: alleen de codes van die klant, uit alle groepen
+    val client = state.clientFilter
     // Zoeken gaat altijd over alle codes, niet alleen het open tabblad
-    val shown = vault.ordered(if (searching && query.isNotBlank()) vault.search(query) else inTab, state.sortCustom)
+    val shown = vault.ordered(
+        when {
+            searching && query.isNotBlank() -> vault.search(query)
+            client != null -> vault.forClient(client.id)
+            else -> inTab
+        },
+        state.sortCustom
+    )
     // Codes die intussen weg zijn (ander toestel, prullenbak) vallen uit de selectie
     val visibleIds = vault.visible.map { it.id }.toSet()
     if (selected.any { it !in visibleIds }) selected = selected.filter { it in visibleIds }.toSet()
@@ -187,6 +200,7 @@ fun ListScreen(state: AuthViewModel.UiState, actions: ListActions, openTab: Stri
                             Text(if (selected.size == shown.size && any) "Niets" else "Alles")
                         }
                         TextButton(onClick = { moving = selected }, enabled = any) { Text("Naar groep") }
+                        TextButton(onClick = { actions.client(selected); mode = Mode.NORMAL; selected = emptySet() }, enabled = any) { Text("Klant") }
                         val allFavorite = any && shown.filter { it.id in selected }.all { it.favorite }
                         TextButton(onClick = { actions.favorite(selected, !allFavorite) }, enabled = any) {
                             Text(if (allFavorite) "Losmaken" else "Vastzetten")
@@ -241,7 +255,7 @@ fun ListScreen(state: AuthViewModel.UiState, actions: ListActions, openTab: Stri
             if (mode == Mode.REORDER) {
                 // Zoeken staat uit in deze stand, dus dit is het open tabblad in de eigen volgorde
                 ReorderList(
-                    initial = vault.ordered(inTab, true),
+                    initial = vault.ordered(if (client != null) vault.forClient(client.id) else inTab, true),
                     onSave = { ids -> actions.reorder(ids); mode = Mode.NORMAL },
                     onCancel = { mode = Mode.NORMAL }
                 )
@@ -256,6 +270,17 @@ fun ListScreen(state: AuthViewModel.UiState, actions: ListActions, openTab: Stri
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp).focusRequester(focus)
                     )
                     LaunchedEffect(Unit) { focus.requestFocus() }
+                } else if (client != null) {
+                    Row(
+                        Modifier.fillMaxWidth().background(NVictColors.Header).padding(start = 16.dp, end = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
+                            Text(client.name, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("Klant ${client.id} · ${if (shown.size == 1) "1 code" else "${shown.size} codes"}", color = NVictColors.TextSecondary, fontSize = 12.sp)
+                        }
+                        TextButton(onClick = actions.clearClient) { Text("Alle codes") }
+                    }
                 } else if (groups.isNotEmpty()) {
                     Row(Modifier.fillMaxWidth().background(NVictColors.Header).horizontalScroll(rememberScrollState())) {
                         GroupTab("Alle", vault.visible.size, tab == TAB_ALL, NVictColors.Purple) { onTab(TAB_ALL) }
@@ -296,6 +321,7 @@ fun ListScreen(state: AuthViewModel.UiState, actions: ListActions, openTab: Stri
                         Text(
                             when {
                                 searching && query.isNotBlank() -> "Niets gevonden"
+                                client != null -> "Nog geen codes bij deze klant.\nTik op + om er een toe te voegen, of koppel een bestaande code via Bewerken › Klant."
                                 vault.visible.isEmpty() -> "Nog geen codes.\nTik op + om er een toe te voegen."
                                 else -> "Geen codes in deze groep"
                             },
@@ -312,7 +338,7 @@ fun ListScreen(state: AuthViewModel.UiState, actions: ListActions, openTab: Stri
                         items(shown, key = { it.id }) { entry ->
                             val group = vault.group(entry.groupId)
                             // De groepsnaam alleen tonen waar codes uit meer groepen door elkaar staan
-                            val groupName = if (tab == TAB_ALL || searching) group?.name else null
+                            val groupName = if (tab == TAB_ALL || searching || client != null) group?.name else null
                             if (mode == Mode.SELECT) {
                                 val checked = entry.id in selected
                                 EntryCard(
@@ -622,6 +648,9 @@ private fun EntryCard(
             }
             if (groupName != null) {
                 Text(groupName, color = stripe ?: NVictColors.Purple, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            if (entry.clientId.isNotEmpty()) {
+                Text(entry.clientName.ifBlank { entry.clientId }, color = NVictColors.CyanDark, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
         GapW(8.dp)

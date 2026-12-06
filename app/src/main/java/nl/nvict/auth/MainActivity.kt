@@ -1,7 +1,9 @@
 package nl.nvict.auth
 
+import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -78,6 +80,17 @@ class MainActivity : FragmentActivity() {
         if (uri != null) result?.invoke(IconImages.fromUri(this, uri))
     }
 
+    /** Klant kiezen in IDP lite; terug komen alleen de naam en de Klant-id. */
+    private var clientResult: ((String, String) -> Unit)? = null
+    private val clientPicker = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        externalOpen = false
+        val callback = clientResult
+        clientResult = null
+        val id = result.data?.getStringExtra(IdpLink.EXTRA_ID).orEmpty()
+        val name = result.data?.getStringExtra(IdpLink.EXTRA_NAME).orEmpty()
+        if (result.resultCode == RESULT_OK && id.isNotBlank()) callback?.invoke(id, name.ifBlank { id })
+    }
+
     /** Afbeelding met een QR-code erin (schermafbeelding of foto). */
     private val qrImagePicker = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         externalOpen = false
@@ -118,10 +131,27 @@ class MainActivity : FragmentActivity() {
                 imageResult = result
                 imagePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
             },
+            pickClient = { result ->
+                externalOpen = true
+                clientResult = result
+                try {
+                    clientPicker.launch(IdpLink.pickIntent())
+                } catch (e: ActivityNotFoundException) {
+                    externalOpen = false
+                    clientResult = null
+                    vm.message("IDP lite is niet gevonden op dit toestel, of nog niet bijgewerkt naar de versie met de klantkiezer")
+                } catch (e: SecurityException) {
+                    externalOpen = false
+                    clientResult = null
+                    vm.message("IDP lite laat de klantkiezer niet openen")
+                }
+            },
             copyCode = ::copyCode,
             bioUnlock = ::bioUnlock,
             bioEnable = ::bioEnable
         )
+
+        handleIntent(intent)
 
         setContent {
             NVictTheme {
@@ -144,6 +174,22 @@ class MainActivity : FragmentActivity() {
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleIntent(intent)
+    }
+
+    /** Geopend vanuit IDP lite met een klant: na het openen van de kluis staan alleen diens codes in beeld. */
+    private fun handleIntent(intent: Intent?) {
+        if (intent?.action != IdpLink.ACTION_SHOW) return
+        val id = intent.getStringExtra(IdpLink.EXTRA_ID).orEmpty().take(64)
+        val name = intent.getStringExtra(IdpLink.EXTRA_NAME).orEmpty().take(200)
+        vm.showClient(id, name)
+        // Eén keer verwerken: bij het draaien van het scherm niet opnieuw
+        intent.action = Intent.ACTION_MAIN
     }
 
     // ---- Vergrendelen ----

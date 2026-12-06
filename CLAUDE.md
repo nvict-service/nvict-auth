@@ -86,6 +86,19 @@ synchroniseren via de eigen NAS (alleen thuisnetwerk/VPN). Gestart 06-12-2026.
   (`awaitEachGesture`: op het greepje meteen slepen, elders na vasthouden), plek uit de vingerpositie, meeschuiven bij de
   rand, uitleg bovenaan, "Volgorde wijzigen" ook in het menu bij lang drukken. Nog niet door Neil bevestigd.
 
+## Koppeling met IDP lite (v1.0.5, 06-12-2026; keuze Neil: klantkiezer van IDP lite + knop in IDP lite, later ook Windows)
+
+- Doel: bij een code zien van welke klant hij is. `Entry.clientId` (Klant-id = debiteur-/crediteurnummer uit IDP lite) en
+  `clientName`; `VaultJson.VERSION` = 3. `Vault.forClient`, `setClient`; zoeken vindt ook op klantnaam en Klant-id.
+- `IdpLink.kt`: NVict Auth start `nl.nvict.idplite.action.PICK_CLIENT` (pakket `nl.nvict.idplite`) en krijgt `client_id` +
+  `client_name` terug (bewerkscherm › Klant, en "Klant" bij meerdere geselecteerde codes). IDP lite start
+  `nl.nvict.auth.action.SHOW_CLIENT` met dezelfde extra's: `MainActivity.handleIntent` → `AuthViewModel.showClient` →
+  `UiState.clientFilter`; na het openen van de kluis toont de lijst alleen de codes van die klant ("Alle codes" sluit het);
+  een nieuwe code krijgt die klant alvast.
+- **Er gaan nooit codes of sleutels naar IDP lite**; de koppeling staat alleen in de (versleutelde) kluis.
+- IDP lite-kant: repo `nvict-planning`, wens 89 (`nvictauth/`). Windows: nog te doen, samen met het Windows-programma
+  (IDP lite luistert daar al op 127.0.0.1:47821).
+
 ## Plan
 
 1. **Fase 1 (v1.0.1, 06-12-2026):** Android-app zoals hierboven. Gebouwd, niet op een toestel getest bij oplevering.
