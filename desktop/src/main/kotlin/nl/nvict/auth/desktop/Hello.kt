@@ -153,10 +153,29 @@ try {
         §found = Await (§kcm::RequestCreateAsync('@NAME@', [Enum]::Parse(§option, 'ReplaceExisting'))) §retrieval
     }
     if ("§(§found.Status)" -ne 'Success') { Write-Output "NVA ERR §(§found.Status)"; exit }
-    §data = §buffers::DecodeFromBase64String('@CHALLENGE@')
-    §signed = Await (§found.Credential.RequestSignAsync(§data)) §operation
+    # De gegevens gaan als .NET-buffer naar Windows en komen via .NET terug: PowerShell kan een buffer van Windows
+    # zelf (een COM-object) niet altijd als IBuffer doorgeven.
+    §ext = [System.Runtime.InteropServices.WindowsRuntime.WindowsRuntimeBufferExtensions]
+    §ibuffer = WinType 'Windows.Storage.Streams.IBuffer' 'Windows.Storage.Streams'
+    §credential = WinType 'Windows.Security.Credentials.KeyCredential' 'Windows.Security.Credentials'
+    [byte[]]§bytes = [Convert]::FromBase64String('@CHALLENGE@')
+    §data = §ext::AsBuffer(§bytes)
+    try {
+        §pending = §found.Credential.RequestSignAsync(§data)
+    } catch {
+        §pending = §credential.GetMethod('RequestSignAsync').Invoke(§found.Credential, [object[]]@(§data))
+    }
+    §signed = Await §pending §operation
     if ("§(§signed.Status)" -ne 'Success') { Write-Output "NVA ERR §(§signed.Status)"; exit }
-    Write-Output ('NVA OK ' + §buffers::EncodeToBase64String(§signed.Result))
+    §raw = §signed.Result
+    §out = §null
+    try { §out = [byte[]]§ext.GetMethod('ToArray', [Type[]]@(§ibuffer)).Invoke(§null, [object[]]@(§raw)) } catch { }
+    if (§null -eq §out) { try { §out = [byte[]]§ext::ToArray(§raw) } catch { } }
+    if (§null -eq §out) {
+        Write-Output ('NVA OK ' + §buffers::EncodeToBase64String(§raw))
+    } else {
+        Write-Output ('NVA OK ' + [Convert]::ToBase64String(§out))
+    }
 } catch {
     Write-Output ('NVA ERR Fout ' + §_.Exception.Message)
 }

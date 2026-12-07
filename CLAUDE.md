@@ -102,6 +102,10 @@ synchroniseren via de eigen NAS (alleen thuisnetwerk/VPN). Android-app en Window
   loopt via Windows PowerShell 5.1 (`-EncodedCommand`, zonder venster); het venster van Windows Hello wordt naar voren
   gehaald (`Credential Dialog Xaml Host`). Aanzetten vraagt twee keer om Hello (sleutel maken + ondertekenen). Bij het
   starten wordt meteen om Hello gevraagd, na vergrendelen niet (knop). Sleutel weg of ander account → Hello uit, code nodig.
+  **v1.0.8 (07-12-2026):** eerste test Neil gaf bij aanzetten "Cannot convert argument data … System.__ComObject … to
+  Windows.Storage.Streams.IBuffer" (PowerShell geeft een buffer van `CryptographicBuffer` niet door). Nu gaat het getal
+  als .NET-buffer (`WindowsRuntimeBufferExtensions.AsBuffer`) en komt de handtekening via `ToArray` (reflectie) terug.
+  Sleutel maken en openen werkten in die test dus al; ondertekenen is nog niet bevestigd.
 - Vergrendelen: zonder activiteit (1/5/15/60 min of niet; `lock_minutes`), bij minimaliseren (`lock_minimize`), knop.
   Venster verborgen voor schermopnames (`SetWindowDisplayAffinity`, instelbaar: `hide_capture`), donkere titelbalk (DWM).
 - Scherm (`ui/MainScreen.kt`): links groepen (kleur, aantal), prullenbak, groepen beheren; midden kaarten in een raster
