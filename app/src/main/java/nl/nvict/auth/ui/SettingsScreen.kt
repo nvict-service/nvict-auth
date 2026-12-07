@@ -47,6 +47,10 @@ fun SettingsScreen(
     onClipSeconds: (Int) -> Unit,
     onExport: (password: String) -> Unit,
     onImport: () -> Unit,
+    onPickBackupFolder: ((String?) -> Unit) -> Unit,
+    onAutoBackupOn: (folder: String, password: String) -> Unit,
+    onAutoBackupOff: () -> Unit,
+    onAutoBackupNow: () -> Unit,
     onSyncConnect: (address: String, code: String) -> Unit,
     onSyncNow: () -> Unit,
     onSyncOff: () -> Unit,
@@ -59,6 +63,10 @@ fun SettingsScreen(
     var syncSetup by remember { mutableStateOf(false) }
     var showPairCode by remember { mutableStateOf(false) }
     var syncOff by remember { mutableStateOf(false) }
+    // Map die net gekozen is voor de automatische back-up; daarna volgt het wachtwoord
+    var backupFolder by remember { mutableStateOf<String?>(null) }
+    var backupOff by remember { mutableStateOf(false) }
+    val auto = state.autoBackup
     val sync = state.sync
 
     Column(Modifier.fillMaxSize()) {
@@ -154,6 +162,26 @@ fun SettingsScreen(
                         }
                     ) { exporting = true }
                     Line()
+                    if (auto.enabled) {
+                        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+                            Text("Automatische back-up staat aan", color = NVictColors.Text)
+                            Text("Map: ${auto.folder}", color = NVictColors.TextMuted, fontSize = 12.sp)
+                            if (auto.status.isNotEmpty()) {
+                                Text(auto.status, color = if (auto.problem) NVictColors.Overdue else NVictColors.TextMuted, fontSize = 12.sp)
+                            }
+                            TextButton(onClick = onAutoBackupNow, enabled = !auto.busy) { Text(if (auto.busy) "Bezig…" else "Nu een back-up maken") }
+                            Row {
+                                TextButton(onClick = { onPickBackupFolder { folder -> if (folder != null) backupFolder = folder } }) { Text("Andere map") }
+                                TextButton(onClick = { backupOff = true }) { Text("Uitzetten", color = NVictColors.Overdue) }
+                            }
+                        }
+                    } else {
+                        LinkRow(
+                            "Automatische back-up instellen",
+                            "Eén keer een map en een wachtwoord kiezen; daarna maakt de app na elke wijziging zelf een back-up"
+                        ) { onPickBackupFolder { folder -> if (folder != null) backupFolder = folder } }
+                    }
+                    Line()
                     LinkRow("Back-up terugzetten of importeren", "Een back-up van NVict Auth, of een tekstbestand met otpauth-regels") { onImport() }
                 }
             }
@@ -239,6 +267,31 @@ fun SettingsScreen(
             text = { Text("Dit toestel synchroniseert dan niet meer. De codes blijven op dit toestel staan, en ook op de NAS en je andere toestellen.") },
             confirmButton = { TextButton(onClick = { syncOff = false; onSyncOff() }) { Text("Uitzetten", color = NVictColors.Overdue) } },
             dismissButton = { TextButton(onClick = { syncOff = false }) { Text("Annuleren") } }
+        )
+    }
+
+    backupFolder?.let { folder ->
+        PasswordDialog(
+            title = "Automatische back-up",
+            text = "Kies het wachtwoord voor de automatische back-ups. Je hebt het nodig om een back-up terug te zetten, dus " +
+                "bewaar het goed. De app onthoudt het versleuteld in de kluis en vraagt er niet meer om. Er komt één bestand " +
+                "per dag met wijzigingen; de laatste 10 blijven bewaard.",
+            confirm = "Aanzetten",
+            repeat = true,
+            busy = false,
+            minLength = 8,
+            onConfirm = { password -> backupFolder = null; onAutoBackupOn(folder, password) },
+            onCancel = { backupFolder = null }
+        )
+    }
+
+    if (backupOff) {
+        AlertDialog(
+            onDismissRequest = { backupOff = false },
+            title = { Text("Automatische back-up uitzetten?") },
+            text = { Text("Er worden geen nieuwe back-ups meer gemaakt. De bestanden die er al staan blijven staan.") },
+            confirmButton = { TextButton(onClick = { backupOff = false; onAutoBackupOff() }) { Text("Uitzetten", color = NVictColors.Overdue) } },
+            dismissButton = { TextButton(onClick = { backupOff = false }) { Text("Annuleren") } }
         )
     }
 

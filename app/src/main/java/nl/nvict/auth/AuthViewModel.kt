@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import nl.nvict.auth.core.AutoBackup
 import nl.nvict.auth.core.Backup
 import nl.nvict.auth.core.Entry
 import nl.nvict.auth.core.HttpTransport
@@ -40,6 +41,16 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
     enum class Stage { LOADING, SETUP, LOCKED, OPEN }
 
     /** Stand van het synchroniseren met de NAS. */
+    /** Stand van de automatische back-up. */
+    data class BackupUi(
+        val enabled: Boolean = false,
+        /** Leesbare naam van de gekozen map. */
+        val folder: String = "",
+        val busy: Boolean = false,
+        val status: String = "",
+        val problem: Boolean = false
+    )
+
     data class SyncUi(
         val configured: Boolean = false,
         val url: String = "",
@@ -73,6 +84,7 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
         /** Seconden waarna een gekopieerde code van het klembord gaat (0 = niet). */
         val clipSeconds: Int = 30,
         val sync: SyncUi = SyncUi(),
+        val autoBackup: BackupUi = BackupUi(),
         /** Lijst in de eigen volgorde (anders op naam). */
         val sortCustom: Boolean = false,
         /** Id's van de codes die in het laatste back-upbestand zaten; null = nog nooit een back-up gemaakt. */
@@ -149,6 +161,10 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
     private fun now(): Long = System.currentTimeMillis()
 
     private var publishedClients: Set<String>? = null
+
+    private var autoBackup: AutoBackup.Settings? = null
+    private var backupJob: Job? = null
+    private var backupRunning = false
 
     /** Houdt buiten de kluis bij voor welke Klant-id's er codes zijn (alleen de id's), voor de knop in IDP lite. */
     private fun publishClients(vault: Vault) {
@@ -254,6 +270,9 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
         prefs.edit().remove(PREF_FAILED_CODES).remove(PREF_WIPE_AFTER).remove(PREF_BACKED_UP).apply()
         publishedClients = null
         ClientIndex.clear(getApplication())
+        autoBackup = null
+        backupJob?.cancel()
+        prefs.edit().remove(PREF_BACKUP_SIG).remove(PREF_BACKUP_AT).apply()
         _state.update {
             UiState(
                 stage = Stage.SETUP,
@@ -272,13 +291,18 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
         if (!vault.sameContent(opened)) updateFile { it.write(k, vault) }
         prefs.edit().remove(PREF_FAILED_CODES).apply()
         publishClients(vault)
+        val backup = vaultFile?.autoBackup(k)
+        autoBackup = backup
         _state.update {
             it.copy(
+                autoBackup = if (backup != null) BackupUi(enabled = true, folder = BackupFolder.label(backup.folder), status = lastBackupText()) else BackupUi(),
                 stage = Stage.OPEN, vault = vault, busy = false, error = null, failedCodes = 0, clockOffset = 0,
                 sync = if (sync != null) SyncUi(configured = true, url = sync.url, code = sync.code) else SyncUi()
             )
         }
         startSyncTimer()
+        // Is de kluis anders dan bij de laatste automatische back-up (bijvoorbeeld na een mislukte poging), dan nu
+        scheduleBackup(4_000)
     }
 
     /**
@@ -354,8 +378,20 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
         syncSettings = null
         syncTimer?.cancel()
         syncSoon?.cancel()
+        // Stond er nog een automatische back-up te wachten, dan nu meteen (het wachtwoord daarvoor is al bekend)
+        val pendingBackup = backupJob?.isActive == true
+        val backupVault = _state.value.vault
+        val backupSettings = autoBackup
+        backupJob?.cancel()
+        autoBackup = null
+        if (pendingBackup && backupSettings != null) {
+            viewModelScope.launch { runBackup(force = false, vault = backupVault, settings = backupSettings) }
+        }
         _state.update {
-            it.copy(stage = Stage.LOCKED, vault = Vault(), draft = null, backupToRestore = null, error = null, busy = false, sync = SyncUi())
+            it.copy(
+                stage = Stage.LOCKED, vault = Vault(), draft = null, backupToRestore = null, error = null, busy = false,
+                sync = SyncUi(), autoBackup = BackupUi()
+            )
         }
         // Pas wissen als alles wat nog bewaard moest worden bewaard is
         if (old != null) viewModelScope.launch(writer) { old.fill(0) }
@@ -393,6 +429,7 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
         val next = transform(_state.value.vault, now())
         _state.update { it.copy(vault = next) }
         publishClients(next)
+        scheduleBackup()
         updateFile { it.write(k, next) }
         // Kort wachten, zodat een paar wijzigingen achter elkaar in één keer naar de NAS gaan
         if (syncSettings != null) {
@@ -563,6 +600,111 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // ---- Automatische back-up ----
+
+    private fun lastBackupText(): String {
+        val at = prefs.getLong(PREF_BACKUP_AT, 0L)
+        if (at == 0L) return "Nog geen automatische back-up gemaakt"
+        val time = java.time.Instant.ofEpochMilli(at).atZone(java.time.ZoneId.systemDefault())
+        return "Laatste back-up: " + time.format(DateTimeFormatter.ofPattern("d-M-yyyy HH:mm"))
+    }
+
+    /** Kort na een wijziging een back-up, zodat een paar wijzigingen achter elkaar één bestand geven. */
+    private fun scheduleBackup(delayMs: Long = BACKUP_DELAY_MS) {
+        if (autoBackup == null) return
+        backupJob?.cancel()
+        backupJob = viewModelScope.launch {
+            delay(delayMs)
+            runBackup(force = false)
+        }
+    }
+
+    /**
+     * Automatische back-up aanzetten: [folder] = de gekozen map (de toestemming is al vastgelegd), [password] = het
+     * wachtwoord van de back-upbestanden. Beide staan daarna versleuteld in het kluisbestand.
+     */
+    fun autoBackupEnable(folder: String, password: String) {
+        val k = key ?: return
+        if (password.length < AutoBackup.MIN_PASSWORD) return
+        val settings = AutoBackup.Settings(folder, password)
+        autoBackup = settings
+        updateFile { it.withAutoBackup(k, settings) }
+        _state.update { it.copy(autoBackup = BackupUi(enabled = true, folder = BackupFolder.label(folder), status = "Bezig met de eerste back-up…")) }
+        viewModelScope.launch { runBackup(force = true) }
+    }
+
+    fun autoBackupDisable() {
+        val k = key ?: return
+        val old = autoBackup
+        autoBackup = null
+        backupJob?.cancel()
+        updateFile { it.withAutoBackup(k, null) }
+        prefs.edit().remove(PREF_BACKUP_SIG).remove(PREF_BACKUP_AT).apply()
+        if (old != null) {
+            runCatching {
+                getApplication<Application>().contentResolver.releasePersistableUriPermission(
+                    Uri.parse(old.folder),
+                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                )
+            }
+        }
+        _state.update { it.copy(autoBackup = BackupUi(), message = "Automatische back-up staat uit; de bestanden blijven staan") }
+    }
+
+    fun autoBackupNow() {
+        viewModelScope.launch { runBackup(force = true) }
+    }
+
+    /** Schrijft het back-upbestand van vandaag als de kluis anders is dan bij de vorige back-up (of altijd bij [force]). */
+    private suspend fun runBackup(force: Boolean, vault: Vault = _state.value.vault, settings: AutoBackup.Settings? = autoBackup) {
+        if (settings == null) return
+        if (backupRunning) {
+            scheduleBackup(5_000)
+            return
+        }
+        // Een lege kluis (bijvoorbeeld vlak voor het eerste synchroniseren) overschrijft geen back-up
+        if (vault.entries.isEmpty()) {
+            if (force && autoBackup === settings) {
+                _state.update { it.copy(autoBackup = it.autoBackup.copy(status = "Er staan nog geen codes in de kluis", problem = false)) }
+            }
+            return
+        }
+        val signature = AutoBackup.signature(vault)
+        if (!force && signature == prefs.getString(PREF_BACKUP_SIG, null)) return
+        backupRunning = true
+        if (autoBackup === settings) _state.update { it.copy(autoBackup = it.autoBackup.copy(busy = true)) }
+        try {
+            val text = withContext(Dispatchers.Default) { Backup.export(vault, settings.password.toCharArray()) }
+            withContext(Dispatchers.IO) {
+                BackupFolder.write(getApplication(), settings.folder, AutoBackup.fileName(java.time.LocalDate.now()), text)
+            }
+            val ids = vault.visible.map { it.id }.toSet()
+            prefs.edit().putString(PREF_BACKUP_SIG, signature).putLong(PREF_BACKUP_AT, now()).putStringSet(PREF_BACKED_UP, ids).apply()
+            if (autoBackup === settings) {
+                _state.update {
+                    it.copy(
+                        backedUp = ids,
+                        autoBackup = it.autoBackup.copy(busy = false, status = lastBackupText(), problem = false),
+                        message = if (force) "Back-up gemaakt (${ids.size} codes)" else it.message
+                    )
+                }
+            }
+        } catch (e: Exception) {
+            if (autoBackup === settings) {
+                _state.update {
+                    it.copy(
+                        autoBackup = it.autoBackup.copy(
+                            busy = false, problem = true,
+                            status = "Automatische back-up mislukt: ${e.message ?: "de map is niet bereikbaar"}. Kies de map opnieuw als hij verplaatst of verwijderd is."
+                        )
+                    )
+                }
+            }
+        } finally {
+            backupRunning = false
+        }
+    }
+
     // ---- Synchroniseren met de NAS ----
 
     private fun startSyncTimer() {
@@ -658,6 +800,7 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
                 if (!merged.sameContent(current)) {
                     _state.update { it.copy(vault = merged) }
                     publishClients(merged)
+                    scheduleBackup()
                     updateFile { it.write(k, merged) }
                 }
                 val time = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm"))
@@ -723,6 +866,9 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
         private const val SYNC_EVERY_MS = 120_000L
         private const val PREF_SORT_CUSTOM = "sort_custom"
         private const val PREF_BACKED_UP = "backed_up_ids"
+        private const val PREF_BACKUP_SIG = "auto_backup_signature"
+        private const val PREF_BACKUP_AT = "auto_backup_at"
+        private const val BACKUP_DELAY_MS = 10_000L
         private const val PREF_WIPE_AFTER = "wipe_after"
         private const val PREF_FAILED_CODES = "failed_codes"
         private const val CLOCK_WARN_SECONDS = 30

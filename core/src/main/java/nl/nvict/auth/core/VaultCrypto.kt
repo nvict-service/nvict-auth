@@ -92,25 +92,64 @@ data class VaultFile(
         if (settings != null) put("settings", VaultCrypto.b64(settings))
     }.toString()
 
-    /** Adres van de NAS en koppelcode, of null als synchroniseren niet is ingesteld (of niet te lezen is). */
-    fun syncSettings(key: ByteArray): SyncSettings? {
-        val sealed = settings ?: return null
+    /** Leest de versleutelde instellingen van dit toestel (leeg als er geen zijn of ze niet te lezen zijn). */
+    private fun readSettings(key: ByteArray): Map<String, String> {
+        val sealed = settings ?: return emptyMap()
         return try {
-            val o = VaultJson.parse(String(VaultCrypto.open(key, sealed), Charsets.UTF_8)) ?: return null
-            val url = o.str("syncUrl")
-            val code = o.str("syncCode")
-            if (url.isNotEmpty() && SyncKeys.isValid(code)) SyncSettings(url, code) else null
+            val o = VaultJson.parse(String(VaultCrypto.open(key, sealed), Charsets.UTF_8)) ?: return emptyMap()
+            SETTING_KEYS.associateWith { o.str(it) }.filterValues { it.isNotEmpty() }
         } catch (e: GeneralSecurityException) {
-            null
+            emptyMap()
         }
     }
 
-    fun withSyncSettings(key: ByteArray, sync: SyncSettings?): VaultFile =
-        if (sync == null) copy(settings = null)
+    private fun writeSettings(key: ByteArray, values: Map<String, String>): VaultFile {
+        val kept = values.filterValues { it.isNotEmpty() }
+        return if (kept.isEmpty()) copy(settings = null)
         else copy(settings = VaultCrypto.seal(key, buildJsonObject {
-            put("syncUrl", sync.url)
-            put("syncCode", SyncKeys.normalize(sync.code))
+            kept.forEach { (name, value) -> put(name, value) }
         }.toString().toByteArray(Charsets.UTF_8)))
+    }
+
+    /** Adres van de NAS en koppelcode, of null als synchroniseren niet is ingesteld (of niet te lezen is). */
+    fun syncSettings(key: ByteArray): SyncSettings? {
+        val values = readSettings(key)
+        val url = values[SYNC_URL].orEmpty()
+        val code = values[SYNC_CODE].orEmpty()
+        return if (url.isNotEmpty() && SyncKeys.isValid(code)) SyncSettings(url, code) else null
+    }
+
+    fun withSyncSettings(key: ByteArray, sync: SyncSettings?): VaultFile {
+        val values = readSettings(key).toMutableMap()
+        if (sync == null) {
+            values.remove(SYNC_URL)
+            values.remove(SYNC_CODE)
+        } else {
+            values[SYNC_URL] = sync.url
+            values[SYNC_CODE] = SyncKeys.normalize(sync.code)
+        }
+        return writeSettings(key, values)
+    }
+
+    /** Map en wachtwoord van de automatische back-up, of null als die niet is ingesteld. */
+    fun autoBackup(key: ByteArray): AutoBackup.Settings? {
+        val values = readSettings(key)
+        val folder = values[BACKUP_FOLDER].orEmpty()
+        val password = values[BACKUP_PASSWORD].orEmpty()
+        return if (folder.isNotEmpty() && password.isNotEmpty()) AutoBackup.Settings(folder, password) else null
+    }
+
+    fun withAutoBackup(key: ByteArray, backup: AutoBackup.Settings?): VaultFile {
+        val values = readSettings(key).toMutableMap()
+        if (backup == null) {
+            values.remove(BACKUP_FOLDER)
+            values.remove(BACKUP_PASSWORD)
+        } else {
+            values[BACKUP_FOLDER] = backup.folder
+            values[BACKUP_PASSWORD] = backup.password
+        }
+        return writeSettings(key, values)
+    }
 
     /** Kluissleutel via de code. Duurt even (PBKDF2); niet op de hoofdthread aanroepen. */
     fun unlock(code: CharArray): ByteArray {
@@ -144,6 +183,12 @@ data class VaultFile(
     fun withoutBio(): VaultFile = copy(bioIv = null, byBio = null)
 
     companion object {
+        private const val SYNC_URL = "syncUrl"
+        private const val SYNC_CODE = "syncCode"
+        private const val BACKUP_FOLDER = "backupFolder"
+        private const val BACKUP_PASSWORD = "backupPassword"
+        private val SETTING_KEYS = listOf(SYNC_URL, SYNC_CODE, BACKUP_FOLDER, BACKUP_PASSWORD)
+
         const val APP = "NVict Auth"
         const val VERSION = 1
         const val KDF = "PBKDF2-HMAC-SHA256"
@@ -232,4 +277,32 @@ object Backup {
         }
         return VaultJson.decode(String(plain, Charsets.UTF_8))
     }
+}
+
+/**
+ * Automatische back-up: na een wijziging schrijft de app zelf een back-upbestand in een map die één keer gekozen is.
+ * Eén bestand per dag (een latere wijziging op dezelfde dag vervangt het), de laatste [KEEP] dagen blijven staan.
+ * Het wachtwoord staat versleuteld in het kluisbestand, bij de andere instellingen van het toestel.
+ */
+object AutoBackup {
+    /** [folder]: op Windows het pad van de map, op Android de verwijzing naar de gekozen map. */
+    data class Settings(val folder: String, val password: String)
+
+    const val PREFIX = "NVict-Auth-auto-"
+    const val KEEP = 10
+    const val MIN_PASSWORD = 8
+
+    /** Bestandsnaam voor een dag, bijvoorbeeld NVict-Auth-auto-2026-12-07.nvauth. */
+    fun fileName(date: java.time.LocalDate): String = PREFIX + date.toString() + "." + Backup.EXTENSION
+
+    fun isAutoFile(name: String): Boolean = name.startsWith(PREFIX) && name.endsWith("." + Backup.EXTENSION)
+
+    /** Welke van deze bestanden weg mogen: alles behalve de nieuwste [KEEP] automatische back-ups. */
+    fun toDelete(names: List<String>): List<String> =
+        names.filter { isAutoFile(it) }.distinct().sortedDescending().drop(KEEP)
+
+    /** Kenmerk van de inhoud van de kluis: is dat gelijk aan dat van de laatste back-up, dan is er niets te doen. */
+    fun signature(vault: Vault): String =
+        java.security.MessageDigest.getInstance("SHA-256").digest(VaultJson.encode(vault).toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
 }

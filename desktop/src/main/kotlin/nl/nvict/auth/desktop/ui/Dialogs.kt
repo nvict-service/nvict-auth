@@ -388,6 +388,10 @@ fun SettingsDialog(state: AuthModel.UiState, model: AuthModel, host: Host, onClo
     var confirmWipe by remember { mutableStateOf(false) }
     var confirmDisconnect by remember { mutableStateOf(false) }
     var showPairCode by remember { mutableStateOf(false) }
+    // Map die net gekozen is voor de automatische back-up; daarna volgt het wachtwoord
+    var backupFolder by remember { mutableStateOf<java.io.File?>(null) }
+    var confirmBackupOff by remember { mutableStateOf(false) }
+    val auto = state.autoBackup
     var address by remember { mutableStateOf("") }
     var pairCode by remember { mutableStateOf("") }
 
@@ -487,6 +491,21 @@ fun SettingsDialog(state: AuthModel.UiState, model: AuthModel, host: Host, onClo
                     TextButton(onClick = { host.pickFile("Back-up of tekstbestand met codes", null)?.let { model.importFile(it) } }) { Text("Terugzetten of importeren…") }
                 }
 
+                Gap(6.dp)
+                if (auto.enabled) {
+                    Text("Automatische back-up staat aan", color = NVictColors.Text, fontSize = 14.sp)
+                    Text("Map: ${auto.folder}", color = NVictColors.TextSecondary, fontSize = 13.sp)
+                    if (auto.status.isNotEmpty()) Text(auto.status, color = if (auto.problem) NVictColors.Overdue else NVictColors.TextSecondary, fontSize = 13.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        TextButton(onClick = { model.autoBackupNow() }, enabled = !auto.busy) { Text(if (auto.busy) "Bezig…" else "Nu een back-up maken") }
+                        TextButton(onClick = { host.pickFolder("Map voor de automatische back-up")?.let { backupFolder = it } }) { Text("Andere map…") }
+                        TextButton(onClick = { confirmBackupOff = true }) { Text("Uitzetten", color = NVictColors.Overdue) }
+                    }
+                } else {
+                    Hint("Automatisch: kies één keer een map en een wachtwoord; daarna maakt het programma na elke wijziging zelf een back-up (één bestand per dag, de laatste 10 blijven bewaard).")
+                    TextButton(onClick = { host.pickFolder("Map voor de automatische back-up")?.let { backupFolder = it } }) { Text("Automatische back-up instellen…") }
+                }
+
                 SectionTitle("Over")
                 Hint("NVict Auth ${host.version} · gegevens in ${host.dataDir.path}")
             }
@@ -506,6 +525,22 @@ fun SettingsDialog(state: AuthModel.UiState, model: AuthModel, host: Host, onClo
                 host.saveFile("Back-up opslaan", "NVict-Auth-${java.time.LocalDate.now()}.nvauth")?.let { model.exportBackup(password, it) }
             },
             onCancel = { exporting = false }
+        )
+    }
+    backupFolder?.let { folder ->
+        PasswordDialog(
+            title = "Automatische back-up",
+            text = "Kies het wachtwoord voor de automatische back-ups in ${folder.path}. Je hebt het nodig om een back-up terug te " +
+                "zetten, dus bewaar het goed. Het programma onthoudt het versleuteld in de kluis en vraagt er niet meer om.",
+            confirm = "Aanzetten", repeat = true, busy = false, minLength = 8,
+            onConfirm = { password -> backupFolder = null; model.autoBackupEnable(folder, password) },
+            onCancel = { backupFolder = null }
+        )
+    }
+    if (confirmBackupOff) {
+        ConfirmDialog(
+            "Automatische back-up uitzetten", "Er worden geen nieuwe back-ups meer gemaakt. De bestanden die er al staan blijven staan.", "Uitzetten",
+            onConfirm = { confirmBackupOff = false; model.autoBackupDisable() }, onCancel = { confirmBackupOff = false }
         )
     }
     if (confirmWipe) {

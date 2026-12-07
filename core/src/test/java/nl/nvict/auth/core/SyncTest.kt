@@ -383,4 +383,37 @@ class VaultFeaturesTest {
         v = v.delete("a", 5)
         assertEquals(emptySet<String>(), v.clientIds)
     }
+
+    @Test
+    fun deviceSettingsKeepEachOther() {
+        val (created, key) = VaultFile.create("123456".toCharArray(), iterations = 1000)
+        val sync = SyncSettings("http://192.168.1.50:8477", SyncKeys.newCode())
+        val backup = AutoBackup.Settings("C:\\Back-up", "een lang wachtwoord")
+        var file = created.withSyncSettings(key, sync).withAutoBackup(key, backup)
+        file = VaultFile.fromJson(file.toJson())
+        assertEquals(sync.url, file.syncSettings(key)?.url)
+        assertEquals(backup, file.autoBackup(key))
+        // Ontkoppelen laat de back-up staan, en andersom
+        file = file.withSyncSettings(key, null)
+        assertEquals(null, file.syncSettings(key))
+        assertEquals(backup, file.autoBackup(key))
+        file = file.withSyncSettings(key, sync).withAutoBackup(key, null)
+        assertEquals(null, file.autoBackup(key))
+        assertEquals(sync.url, file.syncSettings(key)?.url)
+        assertEquals(null, file.withSyncSettings(key, null).settings)
+    }
+
+    @Test
+    fun autoBackupKeepsTheLastTen() {
+        val day = java.time.LocalDate.of(2026, 12, 7)
+        assertEquals("NVict-Auth-auto-2026-12-07.nvauth", AutoBackup.fileName(day))
+        val names = (0L until 13L).map { AutoBackup.fileName(day.minusDays(it)) } + listOf("NVict-Auth-2026-12-01.nvauth", "foto.jpg")
+        val gone = AutoBackup.toDelete(names)
+        assertEquals((10L until 13L).map { AutoBackup.fileName(day.minusDays(it)) }, gone)
+        var v = Vault().save(Entry(id = "a", issuer = "A", secret = "JBSWY3DPEHPK3PXP"), 1)
+        val first = AutoBackup.signature(v)
+        assertEquals(first, AutoBackup.signature(v))
+        v = v.save(Entry(id = "b", issuer = "B", secret = "JBSWY3DPEHPK3PXP"), 2)
+        assertTrue(first != AutoBackup.signature(v))
+    }
 }

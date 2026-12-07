@@ -144,6 +144,24 @@ synchroniseren via de eigen NAS (alleen thuisnetwerk/VPN). Android-app en Window
   met het certificaat van IDP lite, anders een lege lijst). Windows: `%APPDATA%\NVict Auth\clients.txt` (één id per
   regel). De lijst is zo actueel als de laatste keer dat de kluis op dat toestel open was. IDP lite-kant: wens 91.
 
+## Automatische back-up (v1.0.9, 07-12-2026; keuzes Neil: gekozen map, na elke wijziging, laatste 10, Android en Windows)
+
+- Eén keer instellen (Instellingen › Back-up): map kiezen + wachtwoord (min. 8 tekens). Daarna schrijft de app 10 s na een
+  wijziging (ook na synchroniseren, en bij het openen als de vorige poging mislukte) zelf een back-upbestand; staat er bij
+  het vergrendelen nog een te wachten, dan meteen. **Eén bestand per dag** (`NVict-Auth-auto-jjjj-mm-dd.nvauth`, een latere
+  wijziging op dezelfde dag vervangt het), de laatste 10 blijven staan; gewone back-upbestanden in dezelfde map blijven
+  ongemoeid. Een lege kluis overschrijft niets.
+- `:core` `AutoBackup` (`Settings(folder, password)`, `fileName`, `toDelete`, `signature` = SHA-256 van de kluisinhoud;
+  gelijk aan de vorige back-up = niets doen). Map en wachtwoord staan versleuteld in het kluisbestand bij de andere
+  instellingen van het toestel: `VaultFile.autoBackup/withAutoBackup` (delen het blok `settings` met de NAS-koppeling;
+  het een laat het ander staan). Tests in `SyncTest.kt` (`deviceSettingsKeepEachOther`, `autoBackupKeepsTheLastTen`).
+- Android: `BackupFolder` (mappenkiezer van Android, blijvende toestemming voor alleen die map; `DocumentsContract`),
+  `AuthViewModel.autoBackupEnable/Disable/Now`, `runBackup`; `Host.pickBackupFolder`. Windows: gewone map
+  (`JFileChooser`), `AuthModel` idem. Stand en laatste tijd in Instellingen; na een geslaagde back-up telt de melding
+  "codes nog niet in een back-up" ze als bewaard. Instellingen `auto_backup_signature` / `auto_backup_at` per toestel.
+- **Niet op een toestel getest.** Onzeker: of mappen van cloud-apps (OneDrive, Synology Drive) zich op Android als map
+  laten kiezen en overschrijven; een gewone map op de telefoon werkt naar verwachting wel.
+
 ## Plan
 
 1. **Fase 1 (v1.0.1, 06-12-2026):** Android-app zoals hierboven. Gebouwd, niet op een toestel getest bij oplevering.

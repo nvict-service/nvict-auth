@@ -72,6 +72,27 @@ class MainActivity : FragmentActivity() {
         if (uri != null && password != null) vm.exportBackup(password, uri)
     }
 
+    private var folderResult: ((String?) -> Unit)? = null
+    private val backupFolderPicker = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        externalOpen = false
+        val result = folderResult
+        folderResult = null
+        if (uri == null) result?.invoke(null)
+        else {
+            // De toestemming voor deze map blijvend maken, zodat de back-up ook na opnieuw starten kan schrijven
+            val kept = runCatching {
+                contentResolver.takePersistableUriPermission(
+                    uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                )
+            }.isSuccess
+            if (kept) result?.invoke(uri.toString())
+            else {
+                vm.message("Deze map is niet te gebruiken voor de automatische back-up; kies een andere map")
+                result?.invoke(null)
+            }
+        }
+    }
+
     private var imageResult: ((String?) -> Unit)? = null
     private val imagePicker = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         externalOpen = false
@@ -125,6 +146,17 @@ class MainActivity : FragmentActivity() {
                 exportPassword = password
                 val date = LocalDate.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd"))
                 exportPicker.launch("NVictAuth-backup-$date.nvauth")
+            },
+            pickBackupFolder = { result ->
+                externalOpen = true
+                folderResult = result
+                try {
+                    backupFolderPicker.launch(null)
+                } catch (e: ActivityNotFoundException) {
+                    externalOpen = false
+                    folderResult = null
+                    vm.message("Dit toestel heeft geen mappenkiezer")
+                }
             },
             pickImage = { result ->
                 externalOpen = true

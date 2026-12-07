@@ -77,6 +77,8 @@ class Host(
     /** Bestand kiezen om te openen; [pattern] bijvoorbeeld "*.png;*.jpg". */
     val pickFile: (title: String, pattern: String?) -> File?,
     val saveFile: (title: String, name: String) -> File?,
+    /** Map kiezen (voor de automatische back-up). */
+    val pickFolder: (title: String) -> File?,
     /** Venster even weg, QR-code op het scherm zoeken, venster terug. */
     val scanScreen: () -> Unit
 )

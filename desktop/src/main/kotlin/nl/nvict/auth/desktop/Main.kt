@@ -64,6 +64,8 @@ fun main(args: Array<String>) {
             log.appendText("${java.time.LocalDateTime.now()} [${t.name}] ${e.stackTraceToString()}\n")
         }
     }
+    // Vensters van Windows zelf (mappenkiezer) in de stijl van Windows
+    runCatching { javax.swing.UIManager.setLookAndFeel(javax.swing.UIManager.getSystemLookAndFeelClassName()) }
     val model = AuthModel(dir)
     val front = MutableSharedFlow<Unit>(extraBufferCapacity = 4)
     IdpLink.start(dir, onFront = { front.tryEmit(Unit) }, onClient = { id, name -> model.showClient(id, name) })
@@ -167,6 +169,13 @@ fun main(args: Array<String>) {
                         val chosen = dialog.file
                         val folder = dialog.directory
                         if (chosen != null && folder != null) File(folder, chosen) else null
+                    },
+                    pickFolder = { title ->
+                        val chooser = javax.swing.JFileChooser()
+                        chooser.dialogTitle = title
+                        chooser.fileSelectionMode = javax.swing.JFileChooser.DIRECTORIES_ONLY
+                        chooser.isAcceptAllFileFilterUsed = false
+                        if (chooser.showOpenDialog(window) == javax.swing.JFileChooser.APPROVE_OPTION) chooser.selectedFile else null
                     },
                     scanScreen = {
                         scope.launch {
