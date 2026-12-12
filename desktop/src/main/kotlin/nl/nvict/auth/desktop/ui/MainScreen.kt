@@ -283,7 +283,7 @@ private fun Sidebar(vault: Vault, tab: String, logo: Painter?, onTab: (String) -
                 androidx.compose.foundation.Image(logo, contentDescription = null, modifier = Modifier.height(30.dp).width(30.dp))
                 GapW(10.dp)
             }
-            Text("NVict Auth", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            Text("NVict Auth", color = NVictColors.Title, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             SideItem("Alle codes", vault.visible.size, tab == TAB_ALL, NVictColors.Cyan) { onTab(TAB_ALL) }
@@ -313,7 +313,7 @@ private fun SideItem(name: String, count: Int, selected: Boolean, color: Color, 
         Box(Modifier.width(4.dp).height(18.dp).clip(RoundedCornerShape(2.dp)).background(color))
         GapW(10.dp)
         Text(
-            name, color = if (selected) Color.White else NVictColors.Text, fontSize = 14.sp,
+            name, color = if (selected) NVictColors.Title else NVictColors.Text, fontSize = 14.sp,
             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)
         )
         Text(count.toString(), color = NVictColors.TextMuted, fontSize = 12.sp)
@@ -437,7 +437,7 @@ private fun EntryCard(
             GapW(12.dp)
             Column(Modifier.weight(1f)) {
                 Text(
-                    (if (entry.favorite) "★ " else "") + entry.title, color = Color.White, fontSize = 15.sp,
+                    (if (entry.favorite) "★ " else "") + entry.title, color = NVictColors.Title, fontSize = 15.sp,
                     fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis
                 )
                 val sub = listOf(if (entry.issuer.isNotBlank()) entry.account else "", group?.name ?: "").filter { it.isNotBlank() }.joinToString(" · ")
@@ -490,7 +490,7 @@ private fun TrashPane(vault: Vault, now: Long, model: AuthModel) {
     var confirmEmpty by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Prullenbak", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            Text("Prullenbak", color = NVictColors.Title, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
             if (trashed.isNotEmpty()) OutlinedButton(onClick = { confirmEmpty = true }) { Text("Prullenbak leegmaken") }
         }
         Hint("Verwijderde codes blijven hier 30 dagen staan en gaan daarna definitief weg.")

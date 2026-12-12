@@ -25,8 +25,11 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -35,6 +38,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -45,6 +51,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import nl.nvict.auth.core.Appearance
 import nl.nvict.auth.core.Entry
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
@@ -52,58 +59,156 @@ import java.io.File
 import java.util.Base64
 import javax.imageio.ImageIO
 
-/** Huisstijl van de NVict-apps (zelfde kleuren als de Android-app). */
+/**
+ * De kleuren van het programma. Ze volgen het gekozen thema en de accentkleur (Instellingen › Uiterlijk), met dezelfde
+ * kleuren als NVict Pass. De namen zijn van vroeger gebleven: [Cyan] is de accentkleur, [Header] de zijbalk.
+ */
 object NVictColors {
-    val Header = Color(0xFF0D0D1A)
-    val Background = Color(0xFF0F0F18)
-    val Surface = Color(0xFF1E1E2E)
-    val SurfaceHigh = Color(0xFF2A2A3C)
-    val Card = Color(0xFF424242)
-    val Cyan = Color(0xFF00D4F8)
-    val CyanDark = Color(0xFF00B4D8)
-    val Purple = Color(0xFF9B6FD0)
+    var Header by mutableStateOf(Color(0xFF262626))
+        internal set
+    var Background by mutableStateOf(Color(0xFF1E1E1E))
+        internal set
+    var Surface by mutableStateOf(Color(0xFF2D2D2D))
+        internal set
+    var SurfaceHigh by mutableStateOf(Color(0xFF363636))
+        internal set
+    var Card by mutableStateOf(Color(0xFF3A3A3A))
+        internal set
+    /** Accentkleur. */
+    var Cyan by mutableStateOf(Color(0xFF10A2DD))
+        internal set
+    var CyanDark by mutableStateOf(Color(0xFF0B86B8))
+        internal set
+    var Purple by mutableStateOf(Color(0xFFA77FC6))
+        internal set
     val LogoPurple = Color(0xFF8559A6)
-    val Text = Color(0xFFE0E0E0)
-    val TextSecondary = Color(0xFFAAAAAA)
-    val TextMuted = Color(0xFF777777)
-    val Line = Color(0xFF2E2E40)
-    val Red = Color(0xFFD32F2F)
-    val Overdue = Color(0xFFFF6B6B)
-    val Warn = Color(0xFFFFC94D)
-    val Green = Color(0xFF4CAF50)
+    var Text by mutableStateOf(Color(0xFFF0F0F0))
+        internal set
+    /** Titels: de sterkste tekstkleur. */
+    var Title by mutableStateOf(Color(0xFFF0F0F0))
+        internal set
+    var TextSecondary by mutableStateOf(Color(0xFFA0A0A0))
+        internal set
+    var TextMuted by mutableStateOf(Color(0xFF808080))
+        internal set
+    var Line by mutableStateOf(Color(0xFF3F3F3F))
+        internal set
+    var Red by mutableStateOf(Color(0xFFFF6B6E))
+        internal set
+    var Overdue by mutableStateOf(Color(0xFFFF6B6E))
+        internal set
+    val Warn = Color(0xFFFF8C00)
+    val Green = Color(0xFF28A745)
+
+    internal fun setFrom(scheme: ColorScheme) {
+        Header = scheme.surfaceContainerLow
+        Background = scheme.background
+        Surface = scheme.surfaceContainer
+        SurfaceHigh = scheme.surfaceContainerHigh
+        Card = scheme.surfaceVariant
+        Cyan = scheme.primary
+        CyanDark = lerp(scheme.primary, Color.Black, 0.2f)
+        Purple = scheme.secondary
+        Text = scheme.onBackground
+        Title = scheme.onBackground
+        TextSecondary = scheme.onSurfaceVariant
+        TextMuted = lerp(scheme.onSurfaceVariant, scheme.background, 0.25f)
+        Line = scheme.outlineVariant
+        Red = scheme.error
+        Overdue = scheme.error
+    }
 }
 
-private val scheme = darkColorScheme(
-    primary = NVictColors.Cyan,
-    onPrimary = NVictColors.Header,
-    primaryContainer = NVictColors.CyanDark,
-    onPrimaryContainer = NVictColors.Header,
-    secondary = NVictColors.Purple,
-    onSecondary = Color.White,
-    secondaryContainer = Color(0xFF3A2D52),
-    onSecondaryContainer = Color(0xFFE6D8FA),
-    background = NVictColors.Background,
-    onBackground = NVictColors.Text,
-    surface = NVictColors.Background,
-    onSurface = NVictColors.Text,
-    surfaceVariant = NVictColors.Card,
-    onSurfaceVariant = NVictColors.TextSecondary,
-    surfaceContainerLowest = NVictColors.Header,
-    surfaceContainerLow = NVictColors.Surface,
-    surfaceContainer = NVictColors.Surface,
-    surfaceContainerHigh = NVictColors.SurfaceHigh,
-    surfaceContainerHighest = Color(0xFF34344A),
-    outline = NVictColors.TextMuted,
-    outlineVariant = NVictColors.Line,
-    error = NVictColors.Red,
-    onError = Color.White,
-    errorContainer = Color(0xFF5C1A1A),
-    onErrorContainer = Color(0xFFFFDAD6)
+private val BlueAccent = Color(0xFF10A2DD)
+
+private fun lightScheme(accent: Appearance.Accent): ColorScheme {
+    val primary = Color(accent.light)
+    val secondary = if (accent.key == "purple") BlueAccent else Color(0xFF8559A5)
+    return lightColorScheme(
+        primary = primary,
+        onPrimary = Color.White,
+        primaryContainer = lerp(primary, Color.White, 0.82f),
+        onPrimaryContainer = lerp(primary, Color.Black, 0.65f),
+        secondary = secondary,
+        onSecondary = Color.White,
+        secondaryContainer = lerp(secondary, Color.White, 0.82f),
+        onSecondaryContainer = lerp(secondary, Color.Black, 0.65f),
+        background = Color(0xFFF3F3F3),
+        onBackground = Color(0xFF1C1C1C),
+        surface = Color(0xFFF3F3F3),
+        onSurface = Color(0xFF1C1C1C),
+        surfaceVariant = Color(0xFFE6E6E6),
+        onSurfaceVariant = Color(0xFF737373),
+        surfaceContainerLowest = Color(0xFFFFFFFF),
+        surfaceContainerLow = Color(0xFFE9E9E9),
+        surfaceContainer = Color(0xFFFFFFFF),
+        surfaceContainerHigh = Color(0xFFEDEDED),
+        surfaceContainerHighest = Color(0xFFE4E4E4),
+        outline = Color(0xFFB0B0B0),
+        outlineVariant = Color(0xFFDADADA),
+        error = Color(0xFFD13438),
+        onError = Color.White
+    )
+}
+
+private fun darkScheme(accent: Appearance.Accent): ColorScheme {
+    val primary = Color(accent.dark)
+    val secondary = if (accent.key == "purple") BlueAccent else Color(0xFFA77FC6)
+    return darkColorScheme(
+        primary = primary,
+        onPrimary = if (accent.key == "graphite") Color(0xFF14181D) else Color.White,
+        primaryContainer = lerp(primary, Color.Black, 0.45f),
+        onPrimaryContainer = Color.White,
+        secondary = secondary,
+        onSecondary = Color.White,
+        secondaryContainer = lerp(secondary, Color.Black, 0.55f),
+        onSecondaryContainer = lerp(secondary, Color.White, 0.75f),
+        background = Color(0xFF1E1E1E),
+        onBackground = Color(0xFFF0F0F0),
+        surface = Color(0xFF1E1E1E),
+        onSurface = Color(0xFFF0F0F0),
+        surfaceVariant = Color(0xFF3A3A3A),
+        onSurfaceVariant = Color(0xFFA0A0A0),
+        surfaceContainerLowest = Color(0xFF181818),
+        surfaceContainerLow = Color(0xFF262626),
+        surfaceContainer = Color(0xFF2D2D2D),
+        surfaceContainerHigh = Color(0xFF363636),
+        surfaceContainerHighest = Color(0xFF404040),
+        outline = Color(0xFF777777),
+        outlineVariant = Color(0xFF3F3F3F),
+        error = Color(0xFFFF6B6E),
+        onError = Color.White
+    )
+}
+
+/** Echt zwart: de achtergrond helemaal zwart, kaarten net iets lichter. */
+private fun ColorScheme.black(): ColorScheme = copy(
+    background = Color.Black,
+    surface = Color.Black,
+    surfaceVariant = Color(0xFF262626),
+    surfaceContainerLowest = Color.Black,
+    surfaceContainerLow = Color(0xFF0A0A0A),
+    surfaceContainer = Color(0xFF121212),
+    surfaceContainerHigh = Color(0xFF1A1A1A),
+    surfaceContainerHighest = Color(0xFF222222),
+    outlineVariant = Color(0xFF2A2A2A)
 )
 
+/** Thema van het programma: [look] = de keuzes uit Instellingen › Uiterlijk, [dark] = of dat nu donker uitkomt. */
 @Composable
-fun NVictTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = scheme, content = content)
+fun NVictTheme(look: Appearance, dark: Boolean, content: @Composable () -> Unit) {
+    val scheme = remember(look.theme, look.accent, dark) {
+        val accent = Appearance.accent(look.accent)
+        val base = if (dark) darkScheme(accent) else lightScheme(accent)
+        val chosen = if (dark && look.isBlack) base.black() else base
+        // De eigen kleuren van de schermen volgen hetzelfde schema
+        NVictColors.setFrom(chosen)
+        chosen
+    }
+    val density = LocalDensity.current
+    CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale * look.fontScale)) {
+        MaterialTheme(colorScheme = scheme, content = content)
+    }
 }
 
 @Composable

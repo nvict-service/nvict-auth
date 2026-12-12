@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="ic_launcher_background">#0F0F18</color>
-    <color name="nvict_header">#0D0D1A</color>
-    <color name="nvict_background">#0F0F18</color>
+    <color name="nvict_header">#F3F3F3</color>
+    <color name="nvict_background">#F3F3F3</color>
 </resources>

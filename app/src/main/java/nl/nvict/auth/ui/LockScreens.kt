@@ -43,7 +43,7 @@ const val MIN_CODE_LENGTH = 6
 private fun Brand() {
     Image(painterResource(R.drawable.nvict_logo), contentDescription = "NVict", modifier = Modifier.height(48.dp))
     Gap(12.dp)
-    Text("NVict Auth", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.SemiBold)
+    Text("NVict Auth", color = NVictColors.Title, fontSize = 26.sp, fontWeight = FontWeight.SemiBold)
 }
 
 /** Eerste keer: de code van de kluis kiezen. */

@@ -73,6 +73,8 @@ fun SettingsScreen(
         AppHeader("Instellingen", onBack = onBack)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 32.dp)) {
 
+            AppearanceSection()
+
             SectionTitle("Beveiliging")
             AppCard {
                 Column {
@@ -312,7 +314,7 @@ fun SettingsScreen(
 
 @Composable
 private fun Line() {
-    HorizontalDivider(color = Color(0xFF2E2E40))
+    HorizontalDivider(color = NVictColors.Line)
 }
 
 @Composable

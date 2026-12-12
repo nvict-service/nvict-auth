@@ -130,6 +130,9 @@ class MainActivity : FragmentActivity() {
         // Geen schermafbeeldingen en geen inhoud in het overzicht van recente apps
         window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
 
+        // Thema, accentkleur en tekstgrootte van dit toestel
+        nl.nvict.auth.ui.Look.init(getSharedPreferences("nvict_auth_look", MODE_PRIVATE))
+
         val host = Host(
             version = BuildConfig.VERSION_NAME,
             scanQr = ::scanQr,

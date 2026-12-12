@@ -38,6 +38,17 @@ import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.SortByAlpha
+import androidx.compose.material.icons.filled.SwapVert
+import androidx.compose.material.icons.filled.Reorder
+import androidx.compose.material.icons.filled.Checklist
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.QrCode
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
@@ -226,26 +237,28 @@ fun ListScreen(state: AuthViewModel.UiState, actions: ListActions, openTab: Stri
                             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                                 DropdownMenuItem(
                                     text = { Text("Op naam") },
+                                    leadingIcon = { Icon(Icons.Filled.SortByAlpha, contentDescription = null) },
                                     trailingIcon = { if (!state.sortCustom) Icon(Icons.Filled.Check, contentDescription = null) },
                                     onClick = { menu = false; actions.sortCustom(false) }
                                 )
                                 DropdownMenuItem(
                                     text = { Text("Eigen volgorde") },
+                                    leadingIcon = { Icon(Icons.Filled.SwapVert, contentDescription = null) },
                                     trailingIcon = { if (state.sortCustom) Icon(Icons.Filled.Check, contentDescription = null) },
                                     onClick = { menu = false; actions.sortCustom(true) }
                                 )
-                                DropdownMenuItem(text = { Text("Volgorde wijzigen") }, enabled = shown.size > 1, onClick = {
+                                DropdownMenuItem(text = { Text("Volgorde wijzigen") }, leadingIcon = { Icon(Icons.Filled.Reorder, contentDescription = null) }, enabled = shown.size > 1, onClick = {
                                     menu = false
                                     searching = false
                                     query = ""
                                     mode = Mode.REORDER
                                 })
                                 HorizontalDivider()
-                                DropdownMenuItem(text = { Text("Selecteren") }, enabled = shown.isNotEmpty(), onClick = { menu = false; mode = Mode.SELECT })
-                                DropdownMenuItem(text = { Text("Groepen") }, onClick = { menu = false; actions.groups() })
+                                DropdownMenuItem(text = { Text("Selecteren") }, leadingIcon = { Icon(Icons.Filled.Checklist, contentDescription = null) }, enabled = shown.isNotEmpty(), onClick = { menu = false; mode = Mode.SELECT })
+                                DropdownMenuItem(text = { Text("Groepen") }, leadingIcon = { Icon(Icons.Filled.Folder, contentDescription = null) }, onClick = { menu = false; actions.groups() })
                                 val inTrash = vault.trashed.size
-                                DropdownMenuItem(text = { Text(if (inTrash > 0) "Prullenbak ($inTrash)" else "Prullenbak") }, onClick = { menu = false; actions.trashScreen() })
-                                DropdownMenuItem(text = { Text("Instellingen") }, onClick = { menu = false; actions.settings() })
+                                DropdownMenuItem(text = { Text(if (inTrash > 0) "Prullenbak ($inTrash)" else "Prullenbak") }, leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null) }, onClick = { menu = false; actions.trashScreen() })
+                                DropdownMenuItem(text = { Text("Instellingen") }, leadingIcon = { Icon(Icons.Filled.Settings, contentDescription = null) }, onClick = { menu = false; actions.settings() })
                             }
                         }
                     }
@@ -276,7 +289,7 @@ fun ListScreen(state: AuthViewModel.UiState, actions: ListActions, openTab: Stri
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
-                            Text(client.name, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(client.name, color = NVictColors.Title, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text("Klant ${client.id} · ${if (shown.size == 1) "1 code" else "${shown.size} codes"}", color = NVictColors.TextSecondary, fontSize = 12.sp)
                         }
                         TextButton(onClick = actions.clearClient) { Text("Alle codes") }
@@ -374,7 +387,7 @@ fun ListScreen(state: AuthViewModel.UiState, actions: ListActions, openTab: Stri
             FloatingActionButton(
                 onClick = { adding = true },
                 containerColor = NVictColors.Cyan,
-                contentColor = NVictColors.Header,
+                contentColor = NVictColors.OnAccent,
                 modifier = Modifier.align(Alignment.BottomEnd).padding(20.dp)
             ) { Icon(Icons.Filled.Add, contentDescription = "Code toevoegen") }
         }
@@ -456,9 +469,9 @@ fun groupColor(group: Group): Color? = if (group.color == 0L) null else Color(gr
 private fun Notice(text: String, warn: Boolean, action: String? = null, onAction: () -> Unit = {}, onLater: (() -> Unit)? = null) {
     Column(
         Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp).clip(RoundedCornerShape(12.dp))
-            .background(if (warn) Color(0xFF4A1F1F) else Color(0xFF26263A)).padding(start = 14.dp, end = 6.dp, top = 10.dp, bottom = if (action == null) 10.dp else 0.dp)
+            .background(if (warn) NVictColors.Warn else NVictColors.Notice).padding(start = 14.dp, end = 6.dp, top = 10.dp, bottom = if (action == null) 10.dp else 0.dp)
     ) {
-        Text(text, color = if (warn) Color(0xFFFFDAD6) else NVictColors.Text, fontSize = 13.sp, modifier = Modifier.padding(end = 8.dp))
+        Text(text, color = NVictColors.Text, fontSize = 13.sp, modifier = Modifier.padding(end = 8.dp))
         if (action != null) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 if (onLater != null) TextButton(onClick = onLater) { Text("Later", color = NVictColors.TextSecondary) }
@@ -477,7 +490,7 @@ private fun GroupTab(name: String, count: Int, selected: Boolean, color: Color, 
         Row(Modifier.padding(top = 10.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 name,
-                color = if (selected) Color.White else NVictColors.TextSecondary,
+                color = if (selected) NVictColors.Title else NVictColors.TextSecondary,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                 fontSize = 14.sp,
                 maxLines = 1
@@ -576,7 +589,7 @@ private fun SwipeEntry(
                         .padding(horizontal = 20.dp),
                     contentAlignment = if (toEdit) Alignment.CenterEnd else Alignment.CenterStart
                 ) {
-                    if (toEdit) Text("Bewerken", color = NVictColors.Header, fontWeight = FontWeight.SemiBold)
+                    if (toEdit) Text("Bewerken", color = NVictColors.OnAccent, fontWeight = FontWeight.SemiBold)
                     if (toMove) Text("Naar groep", color = Color.White, fontWeight = FontWeight.SemiBold)
                 }
             }
@@ -588,14 +601,22 @@ private fun SwipeEntry(
             )
         }
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-            DropdownMenuItem(text = { Text("Bewerken") }, onClick = { menu = false; onEdit() })
-            DropdownMenuItem(text = { Text(if (entry.favorite) "Losmaken" else "Bovenaan vastzetten") }, onClick = { menu = false; onFavorite() })
-            DropdownMenuItem(text = { Text("Naar groep") }, onClick = { menu = false; onMove() })
-            if (entry.note.isNotBlank()) DropdownMenuItem(text = { Text("Notitie tonen") }, onClick = { menu = false; onNote() })
-            DropdownMenuItem(text = { Text("QR-code tonen") }, onClick = { menu = false; onQr() })
-            DropdownMenuItem(text = { Text("Selecteren") }, onClick = { menu = false; onSelect() })
-            DropdownMenuItem(text = { Text("Volgorde wijzigen") }, onClick = { menu = false; onReorder() })
-            DropdownMenuItem(text = { Text("Verwijderen", color = NVictColors.Overdue) }, onClick = { menu = false; onTrash() })
+            DropdownMenuItem(text = { Text("Bewerken") }, leadingIcon = { Icon(Icons.Filled.Edit, contentDescription = null) }, onClick = { menu = false; onEdit() })
+            DropdownMenuItem(
+                text = { Text(if (entry.favorite) "Losmaken" else "Bovenaan vastzetten") },
+                leadingIcon = { Icon(Icons.Filled.PushPin, contentDescription = null) }, onClick = { menu = false; onFavorite() }
+            )
+            DropdownMenuItem(text = { Text("Naar groep") }, leadingIcon = { Icon(Icons.Filled.Folder, contentDescription = null) }, onClick = { menu = false; onMove() })
+            if (entry.note.isNotBlank()) {
+                DropdownMenuItem(text = { Text("Notitie tonen") }, leadingIcon = { Icon(Icons.Filled.Description, contentDescription = null) }, onClick = { menu = false; onNote() })
+            }
+            DropdownMenuItem(text = { Text("QR-code tonen") }, leadingIcon = { Icon(Icons.Filled.QrCode, contentDescription = null) }, onClick = { menu = false; onQr() })
+            DropdownMenuItem(text = { Text("Selecteren") }, leadingIcon = { Icon(Icons.Filled.Checklist, contentDescription = null) }, onClick = { menu = false; onSelect() })
+            DropdownMenuItem(text = { Text("Volgorde wijzigen") }, leadingIcon = { Icon(Icons.Filled.Reorder, contentDescription = null) }, onClick = { menu = false; onReorder() })
+            DropdownMenuItem(
+                text = { Text("Verwijderen", color = NVictColors.Overdue) },
+                leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null, tint = NVictColors.Overdue) }, onClick = { menu = false; onTrash() }
+            )
         }
     }
 }
@@ -636,7 +657,7 @@ private fun EntryCard(
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    entry.title, color = Color.White, fontWeight = FontWeight.Medium, fontSize = 16.sp, maxLines = 1,
+                    entry.title, color = NVictColors.Title, fontWeight = FontWeight.Medium, fontSize = 16.sp, maxLines = 1,
                     overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false)
                 )
                 if (entry.favorite) {
@@ -674,7 +695,7 @@ private fun EntryCard(
                 modifier = Modifier.size(30.dp),
                 color = if (ending) NVictColors.Overdue else NVictColors.Purple,
                 strokeWidth = 3.dp,
-                trackColor = Color(0xFF2E2E40)
+                trackColor = NVictColors.Line
             )
             Text("$left", color = NVictColors.TextSecondary, fontSize = 10.sp)
         }
@@ -778,13 +799,13 @@ private fun ReorderList(initial: List<Entry>, onSave: (List<String>) -> Unit, on
                         Modifier.fillMaxWidth().height(rowHeight).zIndex(if (active) 1f else 0f)
                             .offset { IntOffset(0, if (active) (fingerY - grab - index * rowPx).roundToInt() else 0) }
                             .padding(vertical = 3.dp).clip(RoundedCornerShape(12.dp))
-                            .background(if (active) Color(0xFF34345A) else NVictColors.Surface).padding(start = 12.dp),
+                            .background(if (active) NVictColors.Active else NVictColors.Surface).padding(start = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         EntryIcon(entry, 34.dp)
                         GapW(12.dp)
                         Column(Modifier.weight(1f)) {
-                            Text(entry.title, color = Color.White, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(entry.title, color = NVictColors.Title, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             if (entry.issuer.isNotBlank() && entry.account.isNotBlank()) {
                                 Text(entry.account, color = NVictColors.TextSecondary, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }

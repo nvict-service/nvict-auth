@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import nl.nvict.auth.core.Appearance
 import nl.nvict.auth.core.AutoBackup
 import nl.nvict.auth.core.Backup
 import nl.nvict.auth.core.Entry
@@ -94,7 +95,9 @@ class AuthModel(dir: File) {
         /** Kluis wissen na zoveel foute codes achter elkaar (0 = uit). */
         val wipeAfter: Int = 0,
         val failedCodes: Int = 0,
-        val clientFilter: ClientFilter? = null
+        val clientFilter: ClientFilter? = null,
+        /** Thema, accentkleur en tekstgrootte van deze pc. */
+        val look: Appearance = Appearance()
     ) {
         val notBackedUp: Int get() = vault.visible.count { backedUp == null || it.id !in backedUp }
     }
@@ -128,7 +131,12 @@ class AuthModel(dir: File) {
             sortCustom = prefs.bool(PREF_SORT_CUSTOM, false),
             backedUp = prefs.string(PREF_BACKED_UP)?.split(',')?.filter { it.isNotEmpty() }?.toSet(),
             wipeAfter = prefs.int(PREF_WIPE_AFTER, 0),
-            failedCodes = prefs.int(PREF_FAILED_CODES, 0)
+            failedCodes = prefs.int(PREF_FAILED_CODES, 0),
+            look = Appearance(
+                theme = prefs.string(PREF_LOOK_THEME) ?: "system",
+                accent = prefs.string(PREF_LOOK_ACCENT) ?: "blue",
+                textSize = prefs.string(PREF_LOOK_TEXT) ?: "normal"
+            )
         )
     )
     val state: StateFlow<UiState> = _state.asStateFlow()
@@ -291,7 +299,7 @@ class AuthModel(dir: File) {
                 stage = Stage.SETUP,
                 error = "De kluis op deze pc is gewist na te veel foute codes.",
                 helloAvailable = it.helloAvailable, lockMinutes = it.lockMinutes, lockOnMinimize = it.lockOnMinimize,
-                hideFromCapture = it.hideFromCapture, clipSeconds = it.clipSeconds, sortCustom = it.sortCustom
+                hideFromCapture = it.hideFromCapture, clipSeconds = it.clipSeconds, sortCustom = it.sortCustom, look = it.look
             )
         }
     }
@@ -842,6 +850,13 @@ class AuthModel(dir: File) {
 
     // ---- Instellingen ----
 
+    fun setLook(look: Appearance) {
+        prefs.put(PREF_LOOK_THEME, look.theme)
+        prefs.put(PREF_LOOK_ACCENT, look.accent)
+        prefs.put(PREF_LOOK_TEXT, look.textSize)
+        _state.update { it.copy(look = look) }
+    }
+
     fun setLockMinutes(minutes: Int) {
         prefs.put(PREF_LOCK_MINUTES, minutes)
         _state.update { it.copy(lockMinutes = minutes) }
@@ -876,6 +891,9 @@ class AuthModel(dir: File) {
         private const val SYNC_EVERY_MS = 120_000L
         private const val PREF_SORT_CUSTOM = "sort_custom"
         private const val PREF_BACKED_UP = "backed_up_ids"
+        private const val PREF_LOOK_THEME = "look_theme"
+        private const val PREF_LOOK_ACCENT = "look_accent"
+        private const val PREF_LOOK_TEXT = "look_text"
         private const val PREF_BACKUP_SIG = "auto_backup_signature"
         private const val PREF_BACKUP_AT = "auto_backup_at"
         private const val BACKUP_DELAY_MS = 10_000L

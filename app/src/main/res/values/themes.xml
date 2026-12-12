@@ -1,8 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.NVictAuth" parent="android:Theme.Material.NoActionBar">
+    <!-- Kleuren bij het starten; daarna volgt de app het thema uit Instellingen › Uiterlijk -->
+    <style name="Theme.NVictAuth" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/nvict_background</item>
         <item name="android:statusBarColor">@color/nvict_header</item>
         <item name="android:navigationBarColor">@color/nvict_background</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
     </style>
 </resources>

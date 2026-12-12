@@ -1,6 +1,7 @@
 package nl.nvict.auth.desktop
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -97,9 +98,16 @@ fun main(args: Array<String>) {
                 false
             }
         ) {
-            LaunchedEffect(Unit) {
-                window.minimumSize = java.awt.Dimension(820, 560)
-                WinWindow.darkTitleBar(window)
+            val dark = state.look.isDark(isSystemInDarkTheme())
+            LaunchedEffect(Unit) { window.minimumSize = java.awt.Dimension(820, 560) }
+            // Titelbalk van Windows in de kleuren van het thema
+            LaunchedEffect(dark, state.look.theme) {
+                WinWindow.titleBar(
+                    window, dark,
+                    background = if (!dark) 0xF3F3F3 else if (state.look.isBlack) 0x000000 else 0x1E1E1E,
+                    text = if (dark) 0xF0F0F0 else 0x1C1C1C,
+                    border = if (!dark) 0xDADADA else if (state.look.isBlack) 0x2A2A2A else 0x3F3F3F
+                )
             }
             LaunchedEffect(state.hideFromCapture) { WinWindow.hideFromCapture(window, state.hideFromCapture) }
             // Tweede start of een verzoek van IDP lite: venster tonen
@@ -194,7 +202,7 @@ fun main(args: Array<String>) {
                 )
             }
 
-            NVictTheme {
+            NVictTheme(state.look, dark) {
                 Box(
                     Modifier.fillMaxSize().background(NVictColors.Background).pointerInput(Unit) {
                         awaitPointerEventScope {
@@ -222,7 +230,7 @@ fun main(args: Array<String>) {
                     if (message != null) {
                         Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 22.dp)) {
                             Text(
-                                message, color = NVictColors.Header, fontSize = 14.sp,
+                                message, color = NVictColors.Background, fontSize = 14.sp,
                                 modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(NVictColors.Text).padding(horizontal = 16.dp, vertical = 10.dp)
                             )
                         }

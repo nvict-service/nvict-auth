@@ -69,7 +69,7 @@ fun AppHeader(title: String, onBack: (() -> Unit)? = null, actions: @Composable 
         }
         Text(
             title,
-            color = Color.White,
+            color = NVictColors.Title,
             fontSize = 20.sp,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,
@@ -149,7 +149,7 @@ fun EntryIcon(entry: Entry, size: Dp, modifier: Modifier = Modifier) {
             } else LetterIcon(entry, size, modifier)
         }
         icon.startsWith("e:") -> Box(
-            modifier.size(size).clip(RoundedCornerShape(10.dp)).background(Color(0xFF2A2A3C)),
+            modifier.size(size).clip(RoundedCornerShape(10.dp)).background(NVictColors.Field),
             contentAlignment = Alignment.Center
         ) { Text(icon.substring(2), fontSize = (size.value * 0.5f).sp) }
         else -> LetterIcon(entry, size, modifier)

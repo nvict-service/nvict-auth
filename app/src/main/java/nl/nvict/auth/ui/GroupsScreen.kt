@@ -82,7 +82,7 @@ fun GroupsScreen(
                 AppCard {
                     Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(
-                            Modifier.size(22.dp).clip(CircleShape).background(groupColor(group) ?: Color(0xFF3A3A50))
+                            Modifier.size(22.dp).clip(CircleShape).background(groupColor(group) ?: NVictColors.Card)
                                 .clickable { coloring = group }
                         )
                         GapW(12.dp)

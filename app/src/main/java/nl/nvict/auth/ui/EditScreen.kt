@@ -283,7 +283,7 @@ fun EditScreen(
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             row.forEach { symbol ->
                                 Box(
-                                    Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF2A2A3C))
+                                    Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)).background(NVictColors.Field)
                                         .clickable { icon = "e:$symbol"; symbolPicker = false },
                                     contentAlignment = Alignment.Center
                                 ) { Text(symbol, fontSize = 20.sp) }

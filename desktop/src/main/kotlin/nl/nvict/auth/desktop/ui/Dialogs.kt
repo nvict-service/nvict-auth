@@ -37,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.text.font.FontFamily
@@ -47,6 +48,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import nl.nvict.auth.core.Algorithm
+import nl.nvict.auth.core.Appearance
 import nl.nvict.auth.core.Base32
 import nl.nvict.auth.core.Entry
 import nl.nvict.auth.core.Group
@@ -346,7 +348,7 @@ fun GroupsDialog(vault: Vault, model: AuthModel, onClose: () -> Unit) {
                                 GROUP_COLORS.forEach { argb ->
                                     Box(
                                         Modifier.size(24.dp).clip(CircleShape).background(Color(argb))
-                                            .border(2.dp, if (group.color == argb) Color.White else Color.Transparent, CircleShape)
+                                            .border(2.dp, if (group.color == argb) NVictColors.Title else Color.Transparent, CircleShape)
                                             .clickable { model.change { v, t -> v.saveGroup(group.copy(color = argb), t) } }
                                     )
                                 }
@@ -400,6 +402,33 @@ fun SettingsDialog(state: AuthModel.UiState, model: AuthModel, host: Host, onClo
         title = { Text("Instellingen") },
         text = {
             Column(Modifier.heightIn(max = 560.dp).verticalScroll(rememberScrollState())) {
+                SectionTitle("Uiterlijk")
+                val look = state.look
+                SettingRow("Thema") {
+                    Choice(
+                        current = look.theme, options = Appearance.THEMES.map { it.key },
+                        label = { Appearance.themeLabel(it) }, onPick = { model.setLook(look.copy(theme = it)) }
+                    )
+                }
+                SettingRow("Accentkleur", Appearance.accent(look.accent).label) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Appearance.ACCENTS.forEach { accent ->
+                            Box(
+                                Modifier.size(26.dp).clip(CircleShape)
+                                    .background(Brush.linearGradient(listOf(Color(accent.light), Color(accent.dark))))
+                                    .border(2.dp, if (look.accent == accent.key) NVictColors.Title else Color.Transparent, CircleShape)
+                                    .clickable { model.setLook(look.copy(accent = accent.key)) }
+                            )
+                        }
+                    }
+                }
+                SettingRow("Tekstgrootte") {
+                    Choice(
+                        current = look.textSize, options = Appearance.TEXT_SIZES.map { it.key },
+                        label = { Appearance.textSizeLabel(it) }, onPick = { model.setLook(look.copy(textSize = it)) }
+                    )
+                }
+
                 SectionTitle("Openen en vergrendelen")
                 when (state.helloAvailable) {
                     true -> SettingRow(

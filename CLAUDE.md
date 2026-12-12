@@ -162,6 +162,26 @@ synchroniseren via de eigen NAS (alleen thuisnetwerk/VPN). Android-app en Window
 - **Niet op een toestel getest.** Onzeker: of mappen van cloud-apps (OneDrive, Synology Drive) zich op Android als map
   laten kiezen en overschrijven; een gewone map op de telefoon werkt naar verwachting wel.
 
+## Uiterlijk zoals NVict Pass (v1.0.10, 12-12-2026; wens Neil: uiterlijk gelijk trekken, thema en kleuren instelbaar, menu's met pictogrammen)
+
+- De oude huisstijl (donkerblauw `#0F0F18` met cyaan) is vervangen door die van NVict Pass: licht `#F3F3F3` / donker
+  `#1E1E1E` / echt zwart, accent standaard blauw `#10A2DD`. Alleen het pictogram van de app houdt de oude kleuren.
+- `:core` `Appearance` (thema system/light/dark/black, accent blue/purple/green/orange/red/graphite, Android ook
+  `dynamic` = kleuren van de achtergrond vanaf Android 12; tekstgrootte small/normal/large/xlarge) met dezelfde
+  kleurwaarden als `nvict-pass` (`ui/Theme.kt` / `ui/theme.py`). Per toestel, niet in de kluis.
+- **`NVictColors` is nu veranderlijk** (Android `ui/Theme.kt`, Windows `ui/Common.kt`): elke kleur is een
+  `mutableStateOf` die `NVictTheme` vult uit het gekozen kleurenschema (`setFrom`). De namen zijn gebleven (`Cyan` =
+  accentkleur, `Header` = kopbalk/zijbalk), dus schermen gebruiken ze zoals voorheen. **Geen vaste kleuren meer in de
+  schermen zetten** (geen `Color.White` voor tekst: gebruik `NVictColors.Title`/`Text`; vlakjes `Field`/`Surface`,
+  lijnen `Line`), anders is het in het lichte thema onleesbaar. Wit mag alleen op een gekleurd vlak.
+- Android: `Look` (voorkeuren `nvict_auth_look`: `look_theme`/`look_accent`/`look_text`), `ui/AppearanceSettings.kt`
+  (Instellingen › Uiterlijk, bovenaan), statusbalk en navigatiebalk volgen het thema, startkleuren in
+  `values`/`values-night`. Menu's (⋮ en lang drukken op een code) hebben pictogrammen; daarvoor is
+  `material-icons-extended` toegevoegd (de APK wordt daardoor groter; er is geen R8).
+- Windows: `AuthModel.setLook` (`look_*` in `settings.properties`), Instellingen › Uiterlijk, titelbalk van Windows in
+  de themakleur (`WinWindow.titleBar`). Geen "kleuren van de achtergrond" op Windows.
+- **Niet op een toestel of pc getest**; vooral het lichte thema is nieuw voor elk scherm.
+
 ## Plan
 
 1. **Fase 1 (v1.0.1, 06-12-2026):** Android-app zoals hierboven. Gebouwd, niet op een toestel getest bij oplevering.

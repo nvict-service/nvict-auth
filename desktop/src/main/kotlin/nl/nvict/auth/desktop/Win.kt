@@ -31,8 +31,11 @@ object WinWindow {
 
     private fun handle(window: Window): HWND? = runCatching { Native.getComponentPointer(window)?.let { HWND(it) } }.getOrNull()
 
-    /** Titelbalk in de kleuren van de huisstijl (Windows 10: alleen donker; Windows 11: ook de kleur). */
-    fun darkTitleBar(window: Window) {
+    /**
+     * Titelbalk in de kleuren van het thema (Windows 10: alleen licht of donker; Windows 11: ook de kleur).
+     * De kleuren zijn 0xRRGGBB.
+     */
+    fun titleBar(window: Window, dark: Boolean, background: Int, text: Int, border: Int) {
         if (!Hello.isWindows) return
         runCatching {
             val lib = dwm ?: return
@@ -40,10 +43,12 @@ object WinWindow {
             fun set(attr: Int, value: Int) {
                 lib.DwmSetWindowAttribute(hwnd, attr, IntByReference(value), 4)
             }
-            set(20, 1)              // donkere modus
-            set(35, 0x001A0D0D)     // titelbalk #0D0D1A (COLORREF = 0x00BBGGRR)
-            set(36, 0x00E0E0E0)     // tekst #E0E0E0
-            set(34, 0x00402E2E)     // rand #2E2E40
+            // Windows wil de kleur als 0x00BBGGRR
+            fun ref(rgb: Int): Int = ((rgb and 0xFF) shl 16) or (rgb and 0xFF00) or ((rgb shr 16) and 0xFF)
+            set(20, if (dark) 1 else 0)
+            set(35, ref(background))
+            set(36, ref(text))
+            set(34, ref(border))
         }
     }
 

@@ -59,7 +59,7 @@ fun TrashScreen(
                         EntryIcon(entry, 38.dp)
                         GapW(12.dp)
                         Column(Modifier.weight(1f)) {
-                            Text(entry.title, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(entry.title, color = NVictColors.Title, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             if (entry.issuer.isNotBlank() && entry.account.isNotBlank()) {
                                 Text(entry.account, color = NVictColors.TextSecondary, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
