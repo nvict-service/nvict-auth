@@ -61,6 +61,8 @@ object IdpLink {
             s.createContext("/ping") { ex -> reply(ex, 200, """{"ok":true,"app":"NVict Auth"}""") }
             s.createContext("/show") { ex ->
                 if (ex.requestMethod != "POST") reply(ex, 405, """{"ok":false}""")
+                // Een webpagina in de browser stuurt altijd een Origin mee; alleen programma's op deze pc mogen dit
+                else if (ex.requestHeaders.getFirst("Origin") != null) reply(ex, 403, """{"ok":false}""")
                 else {
                     ex.requestBody.readBytes()
                     onFront()

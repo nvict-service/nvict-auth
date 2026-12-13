@@ -17,7 +17,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
@@ -156,7 +160,7 @@ private fun darkScheme(accent: Appearance.Accent): ColorScheme {
     val secondary = if (accent.key == "purple") BlueAccent else Color(0xFFA77FC6)
     return darkColorScheme(
         primary = primary,
-        onPrimary = if (accent.key == "graphite") Color(0xFF14181D) else Color.White,
+        onPrimary = if (accent.darkTextOnDark) Color(0xFF14181D) else Color.White,
         primaryContainer = lerp(primary, Color.Black, 0.45f),
         onPrimaryContainer = Color.White,
         secondary = secondary,
@@ -218,8 +222,28 @@ fun Gap(height: Dp) = Spacer(Modifier.height(height))
 fun GapW(width: Dp) = Spacer(Modifier.width(width))
 
 @Composable
-fun SectionTitle(text: String) {
-    Text(text, color = NVictColors.Cyan, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 14.dp, bottom = 6.dp))
+fun SectionTitle(text: String, info: String = "") {
+    Row(Modifier.padding(top = 14.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(text, color = NVictColors.Cyan, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        if (info.isNotEmpty()) InfoButton(text, info)
+    }
+}
+
+/** Uitleg achter een i-symbool: pas zichtbaar na een klik. */
+@Composable
+fun InfoButton(title: String, text: String) {
+    var open by remember { mutableStateOf(false) }
+    IconButton(onClick = { open = true }, modifier = Modifier.size(28.dp)) {
+        Icon(Icons.Outlined.Info, contentDescription = "Uitleg", tint = NVictColors.TextMuted, modifier = Modifier.size(18.dp))
+    }
+    if (open) {
+        AlertDialog(
+            onDismissRequest = { open = false },
+            title = { Text(title) },
+            text = { Text(text, fontSize = 14.sp) },
+            confirmButton = { TextButton(onClick = { open = false }) { Text("Sluiten") } }
+        )
+    }
 }
 
 @Composable

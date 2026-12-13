@@ -140,7 +140,7 @@ class Handler(BaseHTTPRequestHandler):
             skew = MAX_SKEW + 1
         text = "\n".join([self.command, self.path, stamp, hashlib.sha256(body).hexdigest()])
         good = hmac.new(bytes.fromhex(key), text.encode("utf-8"), hashlib.sha256).hexdigest()
-        if not hmac.compare_digest(good, sign):
+        if not HEX64.match(sign) or not hmac.compare_digest(good, sign):
             time.sleep(0.5)
             log("geweigerd (handtekening) %s %s van %s" % (self.command, self.path, self.client_address[0]))
             self.reply(401, {"error": "bad_signature"})
@@ -180,6 +180,10 @@ class Handler(BaseHTTPRequestHandler):
                 if current is None:
                     os.makedirs(DATA_DIR, exist_ok=True)
                     write_atomic(KEY_FILE, key)
+                    try:
+                        os.chmod(KEY_FILE, 0o600)  # alleen de server zelf hoeft de controlesleutel te lezen
+                    except OSError:
+                        pass
                     log("gekoppeld door %s" % self.client_address[0])
                     self.reply(200, {"ok": True, "paired": "new"})
                 elif hmac.compare_digest(current, key):

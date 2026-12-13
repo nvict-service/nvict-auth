@@ -172,7 +172,7 @@ private fun darkScheme(accent: Appearance.Accent): ColorScheme {
     val secondary = if (accent.key == "purple") BlueAccent else Color(0xFFA77FC6)
     return darkColorScheme(
         primary = primary,
-        onPrimary = if (accent.key == "graphite") Color(0xFF14181D) else Color.White,
+        onPrimary = if (accent.darkTextOnDark) Color(0xFF14181D) else Color.White,
         primaryContainer = lerp(primary, Color.Black, 0.45f),
         onPrimaryContainer = Color.White,
         secondary = secondary,

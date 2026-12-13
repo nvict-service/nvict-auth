@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -82,14 +83,28 @@ fun AppHeader(title: String, onBack: (() -> Unit)? = null, actions: @Composable 
 
 /** Kopje van een groep instellingen of velden. */
 @Composable
-fun SectionTitle(text: String) {
-    Text(
-        text.uppercase(),
-        color = NVictColors.Cyan,
-        fontSize = 12.sp,
-        fontWeight = FontWeight.SemiBold,
-        modifier = Modifier.padding(top = 20.dp, bottom = 6.dp)
-    )
+fun SectionTitle(text: String, info: String = "") {
+    Row(Modifier.padding(top = 20.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(text.uppercase(), color = NVictColors.Cyan, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        if (info.isNotEmpty()) InfoButton(text, info)
+    }
+}
+
+/** Uitleg achter een i-symbool: pas zichtbaar na een tik. */
+@Composable
+fun InfoButton(title: String, text: String) {
+    var open by remember { mutableStateOf(false) }
+    IconButton(onClick = { open = true }, modifier = Modifier.size(32.dp)) {
+        Icon(Icons.Outlined.Info, contentDescription = "Uitleg", tint = NVictColors.TextMuted, modifier = Modifier.size(20.dp))
+    }
+    if (open) {
+        AlertDialog(
+            onDismissRequest = { open = false },
+            title = { Text(title) },
+            text = { Text(text) },
+            confirmButton = { TextButton(onClick = { open = false }) { Text("Sluiten") } }
+        )
+    }
 }
 
 /** Kaart in de kleur van de NVict-apps. */

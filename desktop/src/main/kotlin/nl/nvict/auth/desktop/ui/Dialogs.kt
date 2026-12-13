@@ -372,12 +372,14 @@ fun GroupsDialog(vault: Vault, model: AuthModel, onClose: () -> Unit) {
 }
 
 @Composable
-private fun SettingRow(title: String, sub: String = "", control: @Composable () -> Unit) {
+private fun SettingRow(title: String, info: String = "", status: String = "", control: @Composable () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+        Column(Modifier.weight(1f)) {
             Text(title, color = NVictColors.Text, fontSize = 14.sp)
-            if (sub.isNotEmpty()) Hint(sub)
+            if (status.isNotEmpty()) Hint(status)
         }
+        if (info.isNotEmpty()) InfoButton(title, info)
+        GapW(12.dp)
         control()
     }
 }
@@ -402,48 +404,22 @@ fun SettingsDialog(state: AuthModel.UiState, model: AuthModel, host: Host, onClo
         title = { Text("Instellingen") },
         text = {
             Column(Modifier.heightIn(max = 560.dp).verticalScroll(rememberScrollState())) {
-                SectionTitle("Uiterlijk")
-                val look = state.look
-                SettingRow("Thema") {
-                    Choice(
-                        current = look.theme, options = Appearance.THEMES.map { it.key },
-                        label = { Appearance.themeLabel(it) }, onPick = { model.setLook(look.copy(theme = it)) }
-                    )
-                }
-                SettingRow("Accentkleur", Appearance.accent(look.accent).label) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Appearance.ACCENTS.forEach { accent ->
-                            Box(
-                                Modifier.size(26.dp).clip(CircleShape)
-                                    .background(Brush.linearGradient(listOf(Color(accent.light), Color(accent.dark))))
-                                    .border(2.dp, if (look.accent == accent.key) NVictColors.Title else Color.Transparent, CircleShape)
-                                    .clickable { model.setLook(look.copy(accent = accent.key)) }
-                            )
-                        }
-                    }
-                }
-                SettingRow("Tekstgrootte") {
-                    Choice(
-                        current = look.textSize, options = Appearance.TEXT_SIZES.map { it.key },
-                        label = { Appearance.textSizeLabel(it) }, onPick = { model.setLook(look.copy(textSize = it)) }
-                    )
-                }
-
                 SectionTitle("Openen en vergrendelen")
                 when (state.helloAvailable) {
                     true -> SettingRow(
                         "Openen met Windows Hello",
-                        "Vingerafdruk, gezicht of pincode van Windows. De code van de kluis blijft de reserve."
+                        info = "Vingerafdruk, gezicht of pincode van Windows. De code van de kluis blijft de reserve."
                     ) {
                         Switch(checked = state.helloEnabled, enabled = !state.busy, onCheckedChange = { if (it) model.enableHello() else model.disableHello() })
                     }
                     false -> SettingRow(
                         "Openen met Windows Hello",
-                        "Windows Hello staat niet ingesteld op deze pc (Windows › Instellingen › Accounts › Aanmeldingsopties)."
+                        info = "Stel Windows Hello eerst in bij Windows › Instellingen › Accounts › Aanmeldingsopties.",
+                        status = "Niet ingesteld op deze pc"
                     ) {
                         if (state.helloEnabled) TextButton(onClick = { model.disableHello() }) { Text("Uitzetten") }
                     }
-                    null -> SettingRow("Openen met Windows Hello", "Bezig met controleren…") {}
+                    null -> SettingRow("Openen met Windows Hello", status = "Bezig met controleren…") {}
                 }
                 SettingRow("Code van de kluis") { OutlinedButton(onClick = { changingCode = true }) { Text("Wijzigen") } }
                 SettingRow("Vergrendelen zonder activiteit") {
@@ -455,35 +431,38 @@ fun SettingsDialog(state: AuthModel.UiState, model: AuthModel, host: Host, onClo
                 SettingRow("Vergrendelen bij minimaliseren") {
                     Switch(checked = state.lockOnMinimize, onCheckedChange = { model.setLockOnMinimize(it) })
                 }
-                SettingRow("Verbergen voor schermopnames", "Het venster is niet te zien in schermafbeeldingen, opnames en gedeelde schermen.") {
+                SettingRow("Verbergen voor schermopnames", info = "Het venster is niet te zien in schermafbeeldingen, opnames en gedeelde schermen.") {
                     Switch(checked = state.hideFromCapture, onCheckedChange = { model.setHideFromCapture(it) })
                 }
                 SettingRow(
                     "Kluis wissen na ${AuthModel.WIPE_AFTER_CODES} foute codes",
-                    "Alleen de kluis op deze pc; de NAS en back-ups blijven. Kan alleen aan als de NAS gekoppeld is."
+                    info = "Alleen de kluis op deze pc; de NAS en back-ups blijven. Kan alleen aan als de NAS gekoppeld is."
                 ) {
                     Switch(
                         checked = state.wipeAfter > 0, enabled = sync.configured || state.wipeAfter > 0,
                         onCheckedChange = { if (it) confirmWipe = true else model.setWipeAfter(0) }
                     )
                 }
-
-                SectionTitle("Klembord")
-                SettingRow("Gekopieerde code wissen") {
+                SettingRow("Gekopieerde code wissen", info = "De code verdwijnt na deze tijd van het klembord. Staat de klembordgeschiedenis van Windows (Win+V) aan, dan blijft hij daar wel staan.") {
                     Choice(
                         current = state.clipSeconds, options = listOf(30, 60, 0),
                         label = { if (it == 0) "Niet" else if (it == 60) "Na 1 minuut" else "Na $it seconden" }, onPick = { model.setClipSeconds(it) }
                     )
                 }
 
-                SectionTitle("Synchroniseren met de NAS")
+                SectionTitle(
+                    "Synchroniseren met de NAS",
+                    "Dezelfde codes op je telefoon en pc, via je eigen NAS. Alleen thuis of via VPN. Vul het adres van de NAS in en de " +
+                        "koppelcode van je telefoon (NVict Auth › Instellingen › Synchroniseren met de NAS › Koppelcode tonen). Laat de " +
+                        "koppelcode leeg als dit het eerste toestel is.\n\nMet de koppelcode koppel je een ander toestel. Wie hem heeft en " +
+                        "bij de NAS kan, kan je codes lezen."
+                )
                 if (sync.configured) {
                     Text(sync.url, color = NVictColors.Text, fontSize = 14.sp)
                     if (sync.status.isNotEmpty()) Text(sync.status, color = if (sync.problem) NVictColors.Overdue else NVictColors.TextSecondary, fontSize = 13.sp)
                     if (showPairCode) {
                         Gap(4.dp)
                         Text(SyncKeys.format(sync.code), color = NVictColors.Cyan, fontSize = 16.sp, fontFamily = FontFamily.Monospace)
-                        Hint("Met deze koppelcode koppel je een ander toestel. Wie hem heeft en bij de NAS kan, kan je codes lezen.")
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         TextButton(onClick = { model.syncNow() }, enabled = !sync.busy) { Text(if (sync.busy) "Bezig…" else "Nu synchroniseren") }
@@ -491,11 +470,6 @@ fun SettingsDialog(state: AuthModel.UiState, model: AuthModel, host: Host, onClo
                         TextButton(onClick = { confirmDisconnect = true }) { Text("Ontkoppelen", color = NVictColors.Overdue) }
                     }
                 } else {
-                    Hint(
-                        "Alleen thuis of via VPN. Vul het adres van de NAS in en de koppelcode van je telefoon " +
-                            "(NVict Auth › Instellingen › Synchroniseren met de NAS › Koppelcode tonen). Laat de koppelcode leeg als dit het eerste toestel is."
-                    )
-                    Gap(6.dp)
                     OutlinedTextField(address, { address = it }, label = { Text("Adres van de NAS (bijvoorbeeld 192.168.1.50)") }, singleLine = true, enabled = !sync.busy, modifier = Modifier.fillMaxWidth())
                     Gap(6.dp)
                     OutlinedTextField(pairCode, { pairCode = it }, label = { Text("Koppelcode (20 tekens)") }, singleLine = true, enabled = !sync.busy, modifier = Modifier.fillMaxWidth())
@@ -504,7 +478,12 @@ fun SettingsDialog(state: AuthModel.UiState, model: AuthModel, host: Host, onClo
                     Button(onClick = { model.syncConnect(address, pairCode) }, enabled = !sync.busy && address.isNotBlank()) { Text(if (sync.busy) "Bezig…" else "Koppelen") }
                 }
 
-                SectionTitle("Back-up")
+                SectionTitle(
+                    "Back-up",
+                    "Een back-up is een versleuteld bestand met een eigen wachtwoord. Bewaar hem buiten deze pc.\n\n" +
+                        "Automatisch: kies één keer een map en een wachtwoord; daarna maakt het programma na elke wijziging zelf een back-up " +
+                        "(één bestand per dag, de laatste 10 blijven bewaard)."
+                )
                 Text(
                     when {
                         state.vault.visible.isEmpty() -> "Er staan nog geen codes in de kluis."
@@ -531,8 +510,38 @@ fun SettingsDialog(state: AuthModel.UiState, model: AuthModel, host: Host, onClo
                         TextButton(onClick = { confirmBackupOff = true }) { Text("Uitzetten", color = NVictColors.Overdue) }
                     }
                 } else {
-                    Hint("Automatisch: kies één keer een map en een wachtwoord; daarna maakt het programma na elke wijziging zelf een back-up (één bestand per dag, de laatste 10 blijven bewaard).")
                     TextButton(onClick = { host.pickFolder("Map voor de automatische back-up")?.let { backupFolder = it } }) { Text("Automatische back-up instellen…") }
+                }
+
+                SectionTitle("Uiterlijk")
+                val look = state.look
+                SettingRow("Thema") {
+                    Choice(
+                        current = look.theme, options = Appearance.THEMES.map { it.key },
+                        label = { Appearance.themeLabel(it) }, onPick = { model.setLook(look.copy(theme = it)) }
+                    )
+                }
+                SettingRow("Accentkleur", status = Appearance.accent(look.accent).label) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Appearance.ACCENTS.chunked(6).forEach { row ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                row.forEach { accent ->
+                                    Box(
+                                        Modifier.size(26.dp).clip(CircleShape)
+                                            .background(Brush.linearGradient(listOf(Color(accent.light), Color(accent.dark))))
+                                            .border(2.dp, if (look.accent == accent.key) NVictColors.Title else Color.Transparent, CircleShape)
+                                            .clickable { model.setLook(look.copy(accent = accent.key)) }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                SettingRow("Tekstgrootte") {
+                    Choice(
+                        current = look.textSize, options = Appearance.TEXT_SIZES.map { it.key },
+                        label = { Appearance.textSizeLabel(it) }, onPick = { model.setLook(look.copy(textSize = it)) }
+                    )
                 }
 
                 SectionTitle("Over")

@@ -182,6 +182,21 @@ synchroniseren via de eigen NAS (alleen thuisnetwerk/VPN). Android-app en Window
   de themakleur (`WinWindow.titleBar`). Geen "kleuren van de achtergrond" op Windows.
 - **Niet op een toestel of pc getest**; vooral het lichte thema is nieuw voor elk scherm.
 
+## Instellingen en controle (13-12-2026, wens Neil: zelfde als bij NVict Pass)
+
+- Uitleg staat nooit direct in Instellingen maar achter een i-symbool: `InfoButton` en `SectionTitle(tekst, uitleg)`
+  (Android `ui/Components.kt`, Windows `ui/Common.kt`; Windows `SettingRow(titel, info =, status =)`). Wat wel in beeld
+  blijft is de stand (laatste synchronisatie, aantal codes zonder back-up, map van de automatische back-up).
+- Volgorde: Beveiliging (met klembord) › Synchroniseren › Back-up › Uiterlijk › Over.
+- Twaalf accentkleuren in `core/Appearance.ACCENTS` (zelfde als NVict Pass); `Accent.darkTextOnDark` bepaalt de tekstkleur
+  op een accentvlak in een donker thema.
+- Beveiliging nagelopen: versleuteling, vergrendelen (echte klok), klembord, NAS-server, koppeling met IDP lite en de
+  lijst met Klant-id's waren in orde. Aangescherpt: `/show` op de pc weigert verzoeken met een `Origin`-kop (webpagina's);
+  `nas/server.py` zet `auth.key` op 600 en weigert een handtekening die geen 64 hex-tekens is.
+- Bekende grens: de code van de kluis is minimaal 6 tekens. Wie het kluisbestand van de pc in handen krijgt
+  (`%APPDATA%\NVict Auth\vault.json`), kan een korte code met alleen cijfers snel raden. Advies aan Neil: op de pc een
+  langere code met letters.
+
 ## Plan
 
 1. **Fase 1 (v1.0.1, 06-12-2026):** Android-app zoals hierboven. Gebouwd, niet op een toestel getest bij oplevering.

@@ -73,16 +73,12 @@ fun SettingsScreen(
         AppHeader("Instellingen", onBack = onBack)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 32.dp)) {
 
-            AppearanceSection()
-
             SectionTitle("Beveiliging")
             AppCard {
                 Column {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text("Openen met vingerafdruk", color = NVictColors.Text)
-                            Text("Anders alleen met de code", color = NVictColors.TextMuted, fontSize = 12.sp)
-                        }
+                        Text("Openen met vingerafdruk", color = NVictColors.Text, modifier = Modifier.weight(1f))
+                        InfoButton("Openen met vingerafdruk", "Staat dit uit, dan open je de kluis alleen met de code. De code blijft altijd werken als reserve.")
                         Switch(checked = state.bioEnabled, onCheckedChange = { if (it) onBioOn() else onBioOff() })
                     }
                     Line()
@@ -95,32 +91,32 @@ fun SettingsScreen(
                     )
                     Line()
                     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text("Kluis wissen na ${AuthViewModel.WIPE_AFTER_CODES} foute codes", color = NVictColors.Text)
-                            Text(
-                                if (sync.configured) "Alleen op dit toestel; de NAS houdt je codes" else "Kan alleen als synchroniseren met de NAS aan staat",
-                                color = NVictColors.TextMuted, fontSize = 12.sp
-                            )
-                        }
+                        Text("Kluis wissen na ${AuthViewModel.WIPE_AFTER_CODES} foute codes", color = NVictColors.Text, modifier = Modifier.weight(1f))
+                        InfoButton(
+                            "Kluis wissen na foute codes",
+                            "Wist alleen de kluis op dit toestel; de NAS houdt je codes. Kan daarom alleen aan als synchroniseren met de NAS is ingesteld."
+                        )
                         Switch(
                             checked = state.wipeAfter > 0,
                             enabled = sync.configured || state.wipeAfter > 0,
                             onCheckedChange = { if (it) confirmWipe = true else onWipeAfter(0) }
                         )
                     }
+                    Line()
+                    ChoiceRow(
+                        "Gekopieerde code wissen", state.clipSeconds,
+                        listOf(30 to "Na 30 seconden", 60 to "Na 1 minuut", 0 to "Niet"),
+                        onClipSeconds
+                    )
                 }
             }
 
-            SectionTitle("Klembord")
-            AppCard {
-                ChoiceRow(
-                    "Gekopieerde code wissen", state.clipSeconds,
-                    listOf(30 to "Na 30 seconden", 60 to "Na 1 minuut", 0 to "Niet"),
-                    onClipSeconds
-                )
-            }
-
-            SectionTitle("Synchroniseren met de NAS")
+            SectionTitle(
+                "Synchroniseren met de NAS",
+                "Dezelfde codes op je telefoon en pc, via je eigen NAS. Werkt alleen op je thuisnetwerk of via VPN. De NAS bewaart de " +
+                    "kluis versleuteld en kan hem zelf niet lezen. Buiten de deur werken je codes gewoon; wijzigingen gaan mee zodra de NAS " +
+                    "weer bereikbaar is.\n\nDe koppelcode heb je nodig om een ander toestel te koppelen."
+            )
             AppCard {
                 Column {
                     if (sync.configured) {
@@ -136,27 +132,28 @@ fun SettingsScreen(
                         Line()
                         LinkRow("Nu synchroniseren") { onSyncNow() }
                         Line()
-                        LinkRow("Koppelcode tonen", "Nodig om een ander toestel te koppelen") { showPairCode = true }
+                        LinkRow("Koppelcode tonen") { showPairCode = true }
                         Line()
                         LinkRow("Synchronisatie uitzetten") { syncOff = true }
                     } else {
-                        LinkRow("Instellen", "Dezelfde codes op je telefoon en pc, via je eigen NAS") { syncSetup = true }
+                        LinkRow("Instellen") { syncSetup = true }
                     }
                 }
             }
-            Text(
-                "Werkt alleen op je thuisnetwerk of via VPN. De NAS bewaart de kluis versleuteld en kan hem zelf niet lezen. " +
-                    "Buiten de deur werken je codes gewoon; wijzigingen gaan mee zodra de NAS weer bereikbaar is.",
-                color = NVictColors.TextMuted, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp)
+            SectionTitle(
+                "Back-up",
+                "Een back-up is een versleuteld bestand met een eigen wachtwoord. Bewaar hem buiten je telefoon (bijvoorbeeld op de NAS). " +
+                    "Zonder back-up ben je bij een kapotte of verloren telefoon al je codes kwijt.\n\n" +
+                    "Automatische back-up: kies één keer een map en een wachtwoord; daarna maakt de app na elke wijziging zelf een back-up " +
+                    "(één bestand per dag, de laatste 10 blijven bewaard).\n\n" +
+                    "Terugzetten of importeren kan met een back-up van NVict Auth of een tekstbestand met otpauth-regels."
             )
-
-            SectionTitle("Back-up")
             AppCard {
                 Column {
                     LinkRow(
                         "Back-up maken",
                         when {
-                            state.vault.visible.isEmpty() -> "Versleuteld bestand met een eigen wachtwoord"
+                            state.vault.visible.isEmpty() -> null
                             state.backedUp == null -> "Nog geen back-upbestand gemaakt"
                             state.notBackedUp == 0 -> "Alle codes staan in je laatste back-upbestand"
                             state.notBackedUp == 1 -> "1 code staat nog niet in een back-upbestand"
@@ -178,32 +175,24 @@ fun SettingsScreen(
                             }
                         }
                     } else {
-                        LinkRow(
-                            "Automatische back-up instellen",
-                            "Eén keer een map en een wachtwoord kiezen; daarna maakt de app na elke wijziging zelf een back-up"
-                        ) { onPickBackupFolder { folder -> if (folder != null) backupFolder = folder } }
+                        LinkRow("Automatische back-up instellen") { onPickBackupFolder { folder -> if (folder != null) backupFolder = folder } }
                     }
                     Line()
-                    LinkRow("Back-up terugzetten of importeren", "Een back-up van NVict Auth, of een tekstbestand met otpauth-regels") { onImport() }
+                    LinkRow("Back-up terugzetten of importeren") { onImport() }
                 }
             }
-            Text(
-                "Bewaar de back-up buiten je telefoon (bijvoorbeeld op de NAS). Zonder back-up ben je bij een kapotte " +
-                    "of verloren telefoon al je codes kwijt. Maak een nieuwe back-up nadat je codes hebt toegevoegd.",
-                color = NVictColors.TextMuted, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp)
-            )
+            AppearanceSection()
 
-            SectionTitle("Over")
+            SectionTitle(
+                "Over",
+                "De codes staan versleuteld op dit toestel. De app maakt alleen verbinding met je eigen NAS, en alleen als je " +
+                    "synchroniseren hebt ingesteld."
+            )
             AppCard {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("NVict Auth $version", color = NVictColors.Text)
                     val count = state.vault.visible.size
                     Text(if (count == 1) "1 code in de kluis" else "$count codes in de kluis", color = NVictColors.TextMuted, fontSize = 13.sp)
-                    Text(
-                        "De codes staan versleuteld op dit toestel. De app maakt alleen verbinding met je eigen NAS, " +
-                            "en alleen als je synchroniseren hebt ingesteld.",
-                        color = NVictColors.TextMuted, fontSize = 13.sp
-                    )
                 }
             }
         }
