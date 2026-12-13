@@ -48,21 +48,21 @@
               <style> #nvict-closure-bar {
     position: fixed;
     top: 0; left: 0; right: 0;
-    width: calc(100% - 24px);
-    margin: 12px auto;
-    background: #f8ef9e;
+    width: 100%;
+    margin: 0;
+    background: #fff;
     color: #000;
     font-family: 'Titillium Web', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     font-size: 14px;
     line-height: 1.4;
     text-align: center;
-    padding: 6px 20px;
+    padding: 12px;
     box-sizing: border-box;
-    border-radius: 50px;
     z-index: 9999;
     display: none;
   }
   #nvict-closure-bar strong { font-weight: 700; }
+  #nvict-closure-text { display: block; background: #f8ef9e; border-radius: 50px; padding: 6px 20px; }
   /* Duw het vaste menu onder de balk zodra de balk zichtbaar is */
   .u-header .u-section-row.u-sticky-fixed { top: var(--nvict-bar-h, 0px) !important; } </style>
               <div id="nvict-closure-bar" role="alert"><span id="nvict-closure-text"></span>
@@ -135,7 +135,7 @@
     document.getElementById('nvict-closure-text').innerHTML = message;
     bar.style.display = 'block';
     function meetBalk() {
-      var h = bar.offsetHeight + 24; // balkhoogte + 12px marge boven en onder
+      var h = bar.offsetHeight; // balkhoogte; de witte rand van 12px zit erin
       document.documentElement.style.setProperty('--nvict-bar-h', h + 'px');
       document.body.style.paddingTop = h + 'px';
     }
