@@ -60,7 +60,8 @@ fun EditScreen(
     onSave: (Entry) -> Unit,
     onNewGroup: (String) -> String,
     onPickImage: ((String?) -> Unit) -> Unit,
-    onPickClient: ((id: String, name: String) -> Unit) -> Unit,
+    /** Klant kiezen in IDP lite; null = IDP lite staat niet op dit toestel en het onderdeel Klant blijft weg. */
+    onPickClient: (((id: String, name: String) -> Unit) -> Unit)?,
     onCancel: () -> Unit,
     /** Opslaan en meteen de volgende QR-code scannen (handig bij veel codes achter elkaar); null = knop niet tonen. */
     onSaveAndScan: ((Entry) -> Unit)? = null
@@ -191,19 +192,21 @@ fun EditScreen(
                 }
             }
 
-            SectionTitle("Klant")
-            AppCard {
-                Column(Modifier.padding(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 4.dp)) {
-                    if (clientId.isEmpty()) {
-                        Text("Geen klant gekoppeld", color = NVictColors.TextSecondary)
-                    } else {
-                        Text(clientName.ifBlank { clientId }, color = NVictColors.Text)
-                        Text(clientId, color = NVictColors.TextMuted, fontSize = 12.sp)
-                    }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                        if (clientId.isNotEmpty()) TextButton(onClick = { clientId = ""; clientName = "" }) { Text("Weghalen", color = NVictColors.TextSecondary) }
-                        TextButton(onClick = { onPickClient { id, name -> clientId = id; clientName = name } }) {
-                            Text(if (clientId.isEmpty()) "Kiezen in IDP lite" else "Andere klant")
+            if (onPickClient != null) {
+                SectionTitle("Klant")
+                AppCard {
+                    Column(Modifier.padding(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 4.dp)) {
+                        if (clientId.isEmpty()) {
+                            Text("Geen klant gekoppeld", color = NVictColors.TextSecondary)
+                        } else {
+                            Text(clientName.ifBlank { clientId }, color = NVictColors.Text)
+                            Text(clientId, color = NVictColors.TextMuted, fontSize = 12.sp)
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                            if (clientId.isNotEmpty()) TextButton(onClick = { clientId = ""; clientName = "" }) { Text("Weghalen", color = NVictColors.TextSecondary) }
+                            TextButton(onClick = { onPickClient { id, name -> clientId = id; clientName = name } }) {
+                                Text(if (clientId.isEmpty()) "Kiezen in IDP lite" else "Andere klant")
+                            }
                         }
                     }
                 }

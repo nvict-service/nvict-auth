@@ -17,6 +17,10 @@ object AppDir {
             return File(base, "IDP lite")
         }
 
+    /** IDP lite is op deze pc in gebruik: alleen dan toont NVict Auth de onderdelen voor klanten. */
+    val hasIdpLite: Boolean
+        get() = idpLite.isDirectory
+
     val version: String by lazy {
         runCatching {
             AppDir::class.java.getResourceAsStream("/version.properties")?.use { ins ->

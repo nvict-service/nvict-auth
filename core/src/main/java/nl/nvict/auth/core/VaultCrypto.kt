@@ -131,6 +131,26 @@ data class VaultFile(
         return writeSettings(key, values)
     }
 
+    /** Map en wachtwoord van het synchroniseren via een map, of null als dat niet is ingesteld. */
+    fun folderSync(key: ByteArray): FolderSync.Settings? {
+        val values = readSettings(key)
+        val folder = values[SYNC_FOLDER].orEmpty()
+        val password = values[SYNC_PASSWORD].orEmpty()
+        return if (folder.isNotEmpty() && password.isNotEmpty()) FolderSync.Settings(folder, password) else null
+    }
+
+    fun withFolderSync(key: ByteArray, sync: FolderSync.Settings?): VaultFile {
+        val values = readSettings(key).toMutableMap()
+        if (sync == null) {
+            values.remove(SYNC_FOLDER)
+            values.remove(SYNC_PASSWORD)
+        } else {
+            values[SYNC_FOLDER] = sync.folder
+            values[SYNC_PASSWORD] = sync.password
+        }
+        return writeSettings(key, values)
+    }
+
     /** Map en wachtwoord van de automatische back-up, of null als die niet is ingesteld. */
     fun autoBackup(key: ByteArray): AutoBackup.Settings? {
         val values = readSettings(key)
@@ -187,7 +207,9 @@ data class VaultFile(
         private const val SYNC_CODE = "syncCode"
         private const val BACKUP_FOLDER = "backupFolder"
         private const val BACKUP_PASSWORD = "backupPassword"
-        private val SETTING_KEYS = listOf(SYNC_URL, SYNC_CODE, BACKUP_FOLDER, BACKUP_PASSWORD)
+        private const val SYNC_FOLDER = "syncFolder"
+        private const val SYNC_PASSWORD = "syncPassword"
+        private val SETTING_KEYS = listOf(SYNC_URL, SYNC_CODE, BACKUP_FOLDER, BACKUP_PASSWORD, SYNC_FOLDER, SYNC_PASSWORD)
 
         const val APP = "NVict Auth"
         const val VERSION = 1

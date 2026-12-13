@@ -56,6 +56,7 @@ import nl.nvict.auth.core.OtpAuth
 import nl.nvict.auth.core.SyncKeys
 import nl.nvict.auth.core.Totp
 import nl.nvict.auth.core.Vault
+import nl.nvict.auth.desktop.AppDir
 import nl.nvict.auth.desktop.AuthModel
 import nl.nvict.auth.desktop.CodeRule
 import nl.nvict.auth.desktop.IdpClient
@@ -88,6 +89,7 @@ fun EditDialog(
     var showSecret by remember { mutableStateOf(isNew && original.secret.isEmpty()) }
     var symbolPicker by remember { mutableStateOf(false) }
     var clientPicker by remember { mutableStateOf(false) }
+    val withClient = remember { AppDir.hasIdpLite || original.clientId.isNotEmpty() }
     var error by remember { mutableStateOf<String?>(null) }
 
     val preview = original.copy(issuer = issuer, account = account, icon = icon)
@@ -154,16 +156,19 @@ fun EditDialog(
                     Checkbox(checked = favorite, onCheckedChange = { favorite = it })
                     Text("Vastzetten bovenaan", color = NVictColors.Text, fontSize = 14.sp)
                 }
-                SectionTitle("Klant (IDP lite)")
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(clientName, { clientName = it }, label = { Text("Klant") }, singleLine = true, modifier = Modifier.weight(1f))
-                    GapW(8.dp)
-                    OutlinedTextField(clientId, { clientId = it }, label = { Text("Klant-id") }, singleLine = true, modifier = Modifier.width(130.dp))
-                }
-                Row {
-                    TextButton(onClick = { clientPicker = true }) { Text("Kiezen uit IDP lite…") }
-                    if (clientId.isNotBlank() || clientName.isNotBlank()) {
-                        TextButton(onClick = { clientId = ""; clientName = "" }) { Text("Geen klant") }
+                // Alleen als IDP lite op deze pc in gebruik is; een klant die al gekoppeld is blijft te zien
+                if (withClient) {
+                    SectionTitle("Klant (IDP lite)")
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedTextField(clientName, { clientName = it }, label = { Text("Klant") }, singleLine = true, modifier = Modifier.weight(1f))
+                        GapW(8.dp)
+                        OutlinedTextField(clientId, { clientId = it }, label = { Text("Klant-id") }, singleLine = true, modifier = Modifier.width(130.dp))
+                    }
+                    Row {
+                        TextButton(onClick = { clientPicker = true }) { Text("Kiezen uit IDP lite…") }
+                        if (clientId.isNotBlank() || clientName.isNotBlank()) {
+                            TextButton(onClick = { clientId = ""; clientName = "" }) { Text("Geen klant") }
+                        }
                     }
                 }
                 OutlinedTextField(note, { note = it }, label = { Text("Notitie") }, minLines = 2, maxLines = 4, modifier = Modifier.fillMaxWidth())
@@ -396,6 +401,9 @@ fun SettingsDialog(state: AuthModel.UiState, model: AuthModel, host: Host, onClo
     // Map die net gekozen is voor de automatische back-up; daarna volgt het wachtwoord
     var backupFolder by remember { mutableStateOf<java.io.File?>(null) }
     var confirmBackupOff by remember { mutableStateOf(false) }
+    // Map die net gekozen is voor het synchroniseren; daarna volgt het wachtwoord
+    var syncFolder by remember { mutableStateOf<java.io.File?>(null) }
+    var ownServer by remember { mutableStateOf(false) }
     val auto = state.autoBackup
     var address by remember { mutableStateOf("") }
     var pairCode by remember { mutableStateOf("") }
@@ -437,7 +445,7 @@ fun SettingsDialog(state: AuthModel.UiState, model: AuthModel, host: Host, onClo
                 }
                 SettingRow(
                     "Kluis wissen na ${AuthModel.WIPE_AFTER_CODES} foute codes",
-                    info = "Alleen de kluis op deze pc; de NAS en back-ups blijven. Kan alleen aan als de NAS gekoppeld is."
+                    info = "Alleen de kluis op deze pc; wat gesynchroniseerd is en back-ups blijven. Kan alleen aan als synchroniseren is ingesteld."
                 ) {
                     Switch(
                         checked = state.wipeAfter > 0, enabled = sync.configured || state.wipeAfter > 0,
@@ -452,31 +460,42 @@ fun SettingsDialog(state: AuthModel.UiState, model: AuthModel, host: Host, onClo
                 }
 
                 SectionTitle(
-                    "Synchroniseren met de NAS",
-                    "Dezelfde codes op je telefoon en pc, via je eigen NAS. Alleen thuis of via VPN. Vul het adres van de NAS in en de " +
-                        "koppelcode van je telefoon (NVict Auth › Instellingen › Synchroniseren met de NAS › Koppelcode tonen). Laat de " +
-                        "koppelcode leeg als dit het eerste toestel is.\n\nMet de koppelcode koppel je een ander toestel. Wie hem heeft en " +
-                        "bij de NAS kan, kan je codes lezen."
+                    "Synchroniseren",
+                    "Dezelfde codes op je telefoon en pc.\n\nVia een map: kies een map die op al je toestellen wordt bijgehouden, " +
+                        "bijvoorbeeld van OneDrive, Google Drive of Synology Drive, en een wachtwoord. NVict Auth zet daar één " +
+                        "versleuteld bestand in; zonder het wachtwoord is het niet te lezen. Op je andere toestel kies je dezelfde " +
+                        "map en hetzelfde wachtwoord.\n\nEigen server: voor wie de server van NVict Auth op een eigen NAS heeft " +
+                        "staan (alleen thuis of via VPN). Vul het adres in en de koppelcode van je telefoon (NVict Auth › " +
+                        "Instellingen › Synchroniseren › Koppelcode tonen); laat de koppelcode leeg als dit het eerste toestel is. " +
+                        "Wie de koppelcode heeft en bij de server kan, kan je codes lezen."
                 )
                 if (sync.configured) {
-                    Text(sync.url, color = NVictColors.Text, fontSize = 14.sp)
+                    Text(if (sync.folder.isNotEmpty()) "Via de map ${sync.folder}" else "Eigen server ${sync.url}", color = NVictColors.Text, fontSize = 14.sp)
                     if (sync.status.isNotEmpty()) Text(sync.status, color = if (sync.problem) NVictColors.Overdue else NVictColors.TextSecondary, fontSize = 13.sp)
-                    if (showPairCode) {
+                    if (showPairCode && sync.folder.isEmpty()) {
                         Gap(4.dp)
                         Text(SyncKeys.format(sync.code), color = NVictColors.Cyan, fontSize = 16.sp, fontFamily = FontFamily.Monospace)
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         TextButton(onClick = { model.syncNow() }, enabled = !sync.busy) { Text(if (sync.busy) "Bezig…" else "Nu synchroniseren") }
-                        TextButton(onClick = { showPairCode = !showPairCode }) { Text(if (showPairCode) "Koppelcode verbergen" else "Koppelcode tonen") }
-                        TextButton(onClick = { confirmDisconnect = true }) { Text("Ontkoppelen", color = NVictColors.Overdue) }
+                        if (sync.folder.isEmpty()) {
+                            TextButton(onClick = { showPairCode = !showPairCode }) { Text(if (showPairCode) "Koppelcode verbergen" else "Koppelcode tonen") }
+                        }
+                        TextButton(onClick = { confirmDisconnect = true }) { Text("Uitzetten", color = NVictColors.Overdue) }
                     }
                 } else {
-                    OutlinedTextField(address, { address = it }, label = { Text("Adres van de NAS (bijvoorbeeld 192.168.1.50)") }, singleLine = true, enabled = !sync.busy, modifier = Modifier.fillMaxWidth())
-                    Gap(6.dp)
-                    OutlinedTextField(pairCode, { pairCode = it }, label = { Text("Koppelcode (20 tekens)") }, singleLine = true, enabled = !sync.busy, modifier = Modifier.fillMaxWidth())
                     if (sync.status.isNotEmpty()) Text(sync.status, color = if (sync.problem) NVictColors.Overdue else NVictColors.TextSecondary, fontSize = 13.sp)
-                    Gap(6.dp)
-                    Button(onClick = { model.syncConnect(address, pairCode) }, enabled = !sync.busy && address.isNotBlank()) { Text(if (sync.busy) "Bezig…" else "Koppelen") }
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        TextButton(onClick = { host.pickFolder("Map voor het synchroniseren")?.let { syncFolder = it } }, enabled = !sync.busy) { Text("Via een map…") }
+                        TextButton(onClick = { ownServer = !ownServer }, enabled = !sync.busy) { Text(if (ownServer) "Eigen server verbergen" else "Eigen server (geavanceerd)…") }
+                    }
+                    if (ownServer) {
+                        OutlinedTextField(address, { address = it }, label = { Text("Adres van de server (bijvoorbeeld 192.168.1.50)") }, singleLine = true, enabled = !sync.busy, modifier = Modifier.fillMaxWidth())
+                        Gap(6.dp)
+                        OutlinedTextField(pairCode, { pairCode = it }, label = { Text("Koppelcode (20 tekens)") }, singleLine = true, enabled = !sync.busy, modifier = Modifier.fillMaxWidth())
+                        Gap(6.dp)
+                        Button(onClick = { model.syncConnect(address, pairCode) }, enabled = !sync.busy && address.isNotBlank()) { Text(if (sync.busy) "Bezig…" else "Koppelen") }
+                    }
                 }
 
                 SectionTitle(
@@ -566,6 +585,17 @@ fun SettingsDialog(state: AuthModel.UiState, model: AuthModel, host: Host, onClo
             onCancel = { exporting = false }
         )
     }
+    syncFolder?.let { folder ->
+        PasswordDialog(
+            title = "Synchroniseren via een map",
+            text = "Kies het wachtwoord voor het bestand in ${folder.path}, of vul het wachtwoord in dat je op je andere toestel al " +
+                "koos. Je hebt het op elk toestel één keer nodig; daarna onthoudt het programma het versleuteld in de kluis. " +
+                "Bewaar het goed: zonder dit wachtwoord is het bestand niet te lezen.",
+            confirm = "Instellen", repeat = true, busy = false, minLength = 8,
+            onConfirm = { password -> syncFolder = null; model.folderSyncConnect(folder.absolutePath, password) },
+            onCancel = { syncFolder = null }
+        )
+    }
     backupFolder?.let { folder ->
         PasswordDialog(
             title = "Automatische back-up",
@@ -585,14 +615,14 @@ fun SettingsDialog(state: AuthModel.UiState, model: AuthModel, host: Host, onClo
     if (confirmWipe) {
         ConfirmDialog(
             "Kluis wissen na foute codes",
-            "Na ${AuthModel.WIPE_AFTER_CODES} foute codes achter elkaar wordt de kluis op deze pc gewist. Daarna koppel je de NAS opnieuw om de codes terug te halen.",
+            "Na ${AuthModel.WIPE_AFTER_CODES} foute codes achter elkaar wordt de kluis op deze pc gewist. Daarna stel je het synchroniseren opnieuw in om de codes terug te halen; daarvoor heb je het wachtwoord van de map of de koppelcode van je eigen server nodig.",
             "Aanzetten",
             onConfirm = { confirmWipe = false; model.setWipeAfter(AuthModel.WIPE_AFTER_CODES) }, onCancel = { confirmWipe = false }
         )
     }
     if (confirmDisconnect) {
         ConfirmDialog(
-            "Ontkoppelen", "Deze pc synchroniseert dan niet meer. De codes op deze pc en op de NAS blijven staan.", "Ontkoppelen",
+            "Synchronisatie uitzetten", "Deze pc synchroniseert dan niet meer. De codes op deze pc en in de map of op de server blijven staan.", "Uitzetten",
             onConfirm = { confirmDisconnect = false; model.syncDisconnect() }, onCancel = { confirmDisconnect = false }
         )
     }

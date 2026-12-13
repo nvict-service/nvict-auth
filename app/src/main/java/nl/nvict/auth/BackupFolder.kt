@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
 import nl.nvict.auth.core.AutoBackup
+import nl.nvict.auth.core.FolderSync
 
 /**
  * De map voor de automatische back-up: één keer gekozen met de mappenkiezer van Android. De app mag daarna alleen in
@@ -48,11 +49,36 @@ object BackupFolder {
         out.use { it.write(text.toByteArray(Charsets.UTF_8)) }
     }
 
+    /** Inhoud van [name] in de map, of null als het bestand er niet is. Gooit een uitzondering als de map weg is. */
+    fun read(context: Context, folder: String, name: String): String? {
+        val tree = Uri.parse(folder)
+        val uri = children(context, tree).firstOrNull { it.first == name }?.second ?: return null
+        val input = context.contentResolver.openInputStream(uri) ?: throw IllegalStateException("het bestand is niet te openen")
+        return input.use { it.readBytes().toString(Charsets.UTF_8) }
+    }
+
+    /** De map als plek voor het synchroniseren via een map. */
+    fun store(context: Context, folder: String): FolderSync.Store = object : FolderSync.Store {
+        override fun read(name: String): String? = read(context, folder, name)
+        override fun write(name: String, text: String) = put(context, folder, name, text)
+    }
+
     /**
      * Schrijft [text] als [name] in de map (een bestaand bestand met die naam wordt vervangen) en ruimt de oudste
      * automatische back-ups op. Gooit een uitzondering als de map weg is of de toestemming is ingetrokken.
      */
     fun write(context: Context, folder: String, name: String, text: String) {
+        put(context, folder, name, text)
+        val tree = Uri.parse(folder)
+        val after = children(context, tree)
+        val gone = AutoBackup.toDelete(after.map { it.first }).toSet()
+        after.filter { it.first in gone }.forEach { (_, uri) ->
+            runCatching { DocumentsContract.deleteDocument(context.contentResolver, uri) }
+        }
+    }
+
+    /** Schrijft [text] als [name] in de map; een bestaand bestand met die naam wordt vervangen. */
+    private fun put(context: Context, folder: String, name: String, text: String) {
         val tree = Uri.parse(folder)
         val before = children(context, tree)
         val existing = before.firstOrNull { it.first == name }?.second
@@ -66,11 +92,6 @@ object BackupFolder {
                 runCatching { DocumentsContract.deleteDocument(context.contentResolver, existing) }
                 fill(context, create(context, tree, name), "w", text)
             }
-        }
-        val after = children(context, tree)
-        val gone = AutoBackup.toDelete(after.map { it.first }).toSet()
-        after.filter { it.first in gone }.forEach { (_, uri) ->
-            runCatching { DocumentsContract.deleteDocument(context.contentResolver, uri) }
         }
     }
 }

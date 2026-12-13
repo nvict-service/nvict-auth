@@ -202,6 +202,36 @@ synchroniseren via de eigen NAS (alleen thuisnetwerk/VPN). Android-app en Window
   en zijn code kwijt is, mag niet buitengesloten worden van zijn 2FA-codes. Op Android blijft het minimum 6 tekens
   (andere apps kunnen daar niet bij het kluisbestand).
 
+## Publieke uitgave, stap 1 (13-12-2026; besluit Neil: één app, zijn eigen onderdelen blijven vanzelf verborgen)
+
+Doel: NVict Auth ook op nvict.nl, Google Play en de Microsoft Store, bruikbaar zonder NAS en zonder IDP lite.
+
+- **Synchroniseren via een map** (`core/FolderSync.kt`): alle toestellen delen één versleuteld bestand
+  `NVict-Auth-sync.nvauth` in een map die de gebruiker kiest (OneDrive, Google Drive, Synology Drive…). Het bestand is
+  een gewone back-up (`Backup.export`, eigen wachtwoord, min. 8 tekens) en dus ook terug te zetten. `FolderSync.Client`
+  leest, voegt samen (`Vault.merge`) en schrijft alleen als het bestand iets mist; een ongewijzigd bestand wordt niet
+  opnieuw ontsleuteld. Verkeerd wachtwoord = `WrongCodeException`, het bestand blijft ongemoeid. Map + wachtwoord staan
+  versleuteld in het kluisbestand (`VaultFile.folderSync/withFolderSync`, sleutels `syncFolder`/`syncPassword`).
+  Android: `BackupFolder.store/read` (mappenkiezer, dezelfde als de automatische back-up); Windows: `FileFolder`.
+  Tests `folderSyncBetweenTwoDevices`, `folderSyncRefusesAnotherPassword` (`SyncTest.kt`).
+- **Eén van de twee:** map óf eigen server; instellen van de een zet de ander uit. `sync()` in `AuthViewModel`/`AuthModel`
+  doet beide (zelfde momenten: openen, 3 s na een wijziging, elke 2 min, handmatig); `SyncUi.folder` niet leeg = via een
+  map. "Kluis wissen na foute codes" kan bij beide (`sync.configured`).
+- **Instellingen › Synchroniseren:** "Via een map" voor iedereen, "Eigen server (geavanceerd)" = de NAS-server. In
+  teksten die elke gebruiker ziet staat geen "NAS" meer (alleen in de uitleg bij Eigen server).
+- **IDP lite alleen als het er is:** Android `IdpLink.installed` → `Host.idpLite`; zonder IDP lite geen kaart Klant in
+  het bewerkscherm en geen knop Klant bij selecteren (`onPickClient`/`ListActions.client` zijn dan null). Windows
+  `AppDir.hasIdpLite` (map `%APPDATA%\IDP lite` bestaat): anders geen Klant in het bewerkvenster, het menu en het zoekveld.
+  Een code die al een klant heeft blijft die tonen.
+- **Niet op een toestel of pc getest.** Onzeker op Android: of de map van een cloud-app (OneDrive, Google Drive) zich als
+  map laat kiezen en een bestaand bestand laat overschrijven, en hoe snel die app het bestand zelf doorzet. Schrijven
+  twee toestellen tegelijk, dan maakt de cloud-app soms een kopie met een andere naam; die wordt niet gelezen (de
+  wijziging staat nog in de kluis van dat toestel en gaat bij de volgende ronde alsnog mee).
+- **Nog te doen (stap 2):** Engels naast Nederlands (alle teksten staan nu vast in de Kotlin-bestanden),
+  privacyverklaring en disclaimer, productpagina + updatecontrole via nvict.nl, AAB + Play App Signing (de keystore staat
+  in de repo: blijft privé), MSIX voor de Store (uitzoeken of Windows Hello via PowerShell en de koppeling met IDP lite
+  in een Store-pakket werken), `usesCleartextTraffic` toelichten bij Google Play (alleen voor de eigen server).
+
 ## Plan
 
 1. **Fase 1 (v1.0.1, 06-12-2026):** Android-app zoals hierboven. Gebouwd, niet op een toestel getest bij oplevering.

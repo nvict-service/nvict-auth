@@ -21,6 +21,8 @@ class Host(
     val scanQr: () -> Unit,
     val scanImage: () -> Unit,
     val pickClient: ((id: String, name: String) -> Unit) -> Unit,
+    /** IDP lite staat op dit toestel: alleen dan zijn de onderdelen voor klanten te zien. */
+    val idpLite: Boolean,
     val pickImport: () -> Unit,
     val exportBackup: (password: String) -> Unit,
     /** Map kiezen voor de automatische back-up; geeft de verwijzing naar de map terug, of null bij annuleren. */
@@ -117,7 +119,7 @@ private fun OpenRoot(vm: AuthViewModel, state: AuthViewModel.UiState, host: Host
                 onSaveAndScan = saveAndScan,
                 onNewGroup = newGroup,
                 onPickImage = host.pickImage,
-                onPickClient = host.pickClient,
+                onPickClient = if (host.idpLite) host.pickClient else null,
                 onCancel = { screen = Screen.LIST }
             )
         }
@@ -143,6 +145,7 @@ private fun OpenRoot(vm: AuthViewModel, state: AuthViewModel.UiState, host: Host
             onAutoBackupOff = vm::autoBackupDisable,
             onAutoBackupNow = vm::autoBackupNow,
             onSyncConnect = vm::syncConnect,
+            onFolderSync = vm::folderSyncConnect,
             onSyncNow = vm::syncNow,
             onSyncOff = vm::syncDisconnect,
             onWipeAfter = vm::setWipeAfter,
@@ -170,7 +173,7 @@ private fun OpenRoot(vm: AuthViewModel, state: AuthViewModel.UiState, host: Host
                 trash = vm::trash,
                 favorite = vm::setFavorite,
                 move = vm::moveToGroup,
-                client = { ids -> host.pickClient { id, name -> vm.setClient(ids, id, name) } },
+                client = if (host.idpLite) { ids -> host.pickClient { id, name -> vm.setClient(ids, id, name) } } else null,
                 clearClient = vm::clearClient,
                 newGroup = newGroup,
                 reorder = vm::reorder,

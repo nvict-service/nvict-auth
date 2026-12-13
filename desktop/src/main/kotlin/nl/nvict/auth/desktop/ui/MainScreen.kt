@@ -64,6 +64,7 @@ import nl.nvict.auth.core.Entry
 import nl.nvict.auth.core.Group
 import nl.nvict.auth.core.Totp
 import nl.nvict.auth.core.Vault
+import nl.nvict.auth.desktop.AppDir
 import nl.nvict.auth.desktop.AuthModel
 import nl.nvict.auth.desktop.Qr
 import java.io.File
@@ -171,7 +172,7 @@ fun MainScreen(state: AuthModel.UiState, model: AuthModel, host: Host) {
                 if (state.clockOffset != 0L) {
                     val seconds = kotlin.math.abs(state.clockOffset)
                     Notice(
-                        "De klok van deze pc loopt $seconds seconden ${if (state.clockOffset > 0) "achter" else "voor"} op de NAS. " +
+                        "De klok van deze pc loopt $seconds seconden ${if (state.clockOffset > 0) "achter" else "voor"} op je eigen server. " +
                             "Codes kunnen daardoor geweigerd worden; zet de tijd van Windows op automatisch.",
                         NVictColors.Warn, null
                     ) {}
@@ -197,7 +198,7 @@ fun MainScreen(state: AuthModel.UiState, model: AuthModel, host: Host) {
                         if (vault.visible.isEmpty() && !state.sync.configured) {
                             Gap(8.dp)
                             Text(
-                                "Koppel de NAS om de codes van je telefoon op te halen, of voeg een code toe.",
+                                "Stel synchroniseren in om de codes van je telefoon op te halen, of voeg een code toe.",
                                 color = NVictColors.TextMuted, fontSize = 13.sp
                             )
                             Gap(12.dp)
@@ -229,7 +230,9 @@ fun MainScreen(state: AuthModel.UiState, model: AuthModel, host: Host) {
                                 onClick = { close(); model.setFavorite(setOf(entry.id), !entry.favorite) }
                             )
                             DropdownMenuItem(text = { Text("Naar groep…") }, onClick = { close(); dialog = Dlg.Move(entry) })
-                            DropdownMenuItem(text = { Text("Klant…") }, onClick = { close(); dialog = Dlg.Client(entry) })
+                            if (AppDir.hasIdpLite || entry.clientId.isNotEmpty()) {
+                                DropdownMenuItem(text = { Text("Klant…") }, onClick = { close(); dialog = Dlg.Client(entry) })
+                            }
                             DropdownMenuItem(text = { Text("QR-code tonen") }, onClick = { close(); dialog = Dlg.ShowQr(entry) })
                             if (query.isBlank()) {
                                 DropdownMenuItem(text = { Text("Omhoog") }, onClick = { close(); move(entry, -1) })
@@ -351,7 +354,7 @@ private fun TopBar(
     ) {
         OutlinedTextField(
             value = query, onValueChange = onQuery, singleLine = true,
-            placeholder = { Text("Zoeken op naam, account, groep of klant") },
+            placeholder = { Text(if (AppDir.hasIdpLite) "Zoeken op naam, account, groep of klant" else "Zoeken op naam, account of groep") },
             trailingIcon = { if (query.isNotEmpty()) TextButton(onClick = { onQuery("") }) { Text("✕") } },
             modifier = Modifier.weight(1f)
         )

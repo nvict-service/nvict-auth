@@ -126,8 +126,8 @@ class ListActions(
     val trash: (Set<String>) -> Unit,
     val favorite: (Set<String>, Boolean) -> Unit,
     val move: (Set<String>, String) -> Unit,
-    /** Klant kiezen in IDP lite voor deze codes. */
-    val client: (Set<String>) -> Unit,
+    /** Klant kiezen in IDP lite voor deze codes; null = IDP lite staat niet op dit toestel. */
+    val client: ((Set<String>) -> Unit)?,
     /** Terug van de codes van één klant naar alle codes. */
     val clearClient: () -> Unit,
     val newGroup: (String) -> String,
@@ -211,7 +211,9 @@ fun ListScreen(state: AuthViewModel.UiState, actions: ListActions, openTab: Stri
                             Text(if (selected.size == shown.size && any) "Niets" else "Alles")
                         }
                         TextButton(onClick = { moving = selected }, enabled = any) { Text("Naar groep") }
-                        TextButton(onClick = { actions.client(selected); mode = Mode.NORMAL; selected = emptySet() }, enabled = any) { Text("Klant") }
+                        actions.client?.let { pick ->
+                            TextButton(onClick = { pick(selected); mode = Mode.NORMAL; selected = emptySet() }, enabled = any) { Text("Klant") }
+                        }
                         val allFavorite = any && shown.filter { it.id in selected }.all { it.favorite }
                         TextButton(onClick = { actions.favorite(selected, !allFavorite) }, enabled = any) {
                             Text(if (allFavorite) "Losmaken" else "Vastzetten")
@@ -309,7 +311,7 @@ fun ListScreen(state: AuthViewModel.UiState, actions: ListActions, openTab: Stri
                         Notice(
                             text = "De klok van je telefoon loopt ${abs(state.clockOffset)} seconden " +
                                 (if (state.clockOffset > 0) "achter" else "voor") +
-                                " op de NAS. Codes kunnen daardoor geweigerd worden. Zet de tijd van je telefoon op automatisch.",
+                                " op je eigen server. Codes kunnen daardoor geweigerd worden. Zet de tijd van je telefoon op automatisch.",
                             warn = true
                         )
                     }

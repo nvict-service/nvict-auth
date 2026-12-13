@@ -135,6 +135,7 @@ class MainActivity : FragmentActivity() {
 
         val host = Host(
             version = BuildConfig.VERSION_NAME,
+            idpLite = IdpLink.installed(this),
             scanQr = ::scanQr,
             scanImage = {
                 externalOpen = true

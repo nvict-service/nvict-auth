@@ -52,6 +52,7 @@ fun SettingsScreen(
     onAutoBackupOff: () -> Unit,
     onAutoBackupNow: () -> Unit,
     onSyncConnect: (address: String, code: String) -> Unit,
+    onFolderSync: (folder: String, password: String) -> Unit,
     onSyncNow: () -> Unit,
     onSyncOff: () -> Unit,
     onWipeAfter: (Int) -> Unit,
@@ -63,6 +64,8 @@ fun SettingsScreen(
     var syncSetup by remember { mutableStateOf(false) }
     var showPairCode by remember { mutableStateOf(false) }
     var syncOff by remember { mutableStateOf(false) }
+    // Map die net gekozen is voor het synchroniseren; daarna volgt het wachtwoord
+    var syncFolder by remember { mutableStateOf<String?>(null) }
     // Map die net gekozen is voor de automatische back-up; daarna volgt het wachtwoord
     var backupFolder by remember { mutableStateOf<String?>(null) }
     var backupOff by remember { mutableStateOf(false) }
@@ -94,7 +97,7 @@ fun SettingsScreen(
                         Text("Kluis wissen na ${AuthViewModel.WIPE_AFTER_CODES} foute codes", color = NVictColors.Text, modifier = Modifier.weight(1f))
                         InfoButton(
                             "Kluis wissen na foute codes",
-                            "Wist alleen de kluis op dit toestel; de NAS houdt je codes. Kan daarom alleen aan als synchroniseren met de NAS is ingesteld."
+                            "Wist alleen de kluis op dit toestel; wat gesynchroniseerd is blijft bestaan. Kan daarom alleen aan als synchroniseren is ingesteld."
                         )
                         Switch(
                             checked = state.wipeAfter > 0,
@@ -112,16 +115,19 @@ fun SettingsScreen(
             }
 
             SectionTitle(
-                "Synchroniseren met de NAS",
-                "Dezelfde codes op je telefoon en pc, via je eigen NAS. Werkt alleen op je thuisnetwerk of via VPN. De NAS bewaart de " +
-                    "kluis versleuteld en kan hem zelf niet lezen. Buiten de deur werken je codes gewoon; wijzigingen gaan mee zodra de NAS " +
-                    "weer bereikbaar is.\n\nDe koppelcode heb je nodig om een ander toestel te koppelen."
+                "Synchroniseren",
+                "Dezelfde codes op je telefoon en pc.\n\nVia een map: kies een map die op al je toestellen wordt bijgehouden, " +
+                    "bijvoorbeeld van OneDrive, Google Drive of Synology Drive, en een wachtwoord. NVict Auth zet daar één versleuteld " +
+                    "bestand in; zonder het wachtwoord is het niet te lezen. Op je andere toestel kies je dezelfde map en hetzelfde " +
+                    "wachtwoord.\n\nEigen server: voor wie de server van NVict Auth op een eigen NAS heeft staan. Werkt alleen op je " +
+                    "thuisnetwerk of via VPN.\n\nOnderweg werken je codes gewoon; wijzigingen gaan mee zodra de map of de server " +
+                    "weer bereikbaar is."
             )
             AppCard {
                 Column {
                     if (sync.configured) {
                         Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-                            Text(sync.url, color = NVictColors.Text)
+                            Text(if (sync.folder.isNotEmpty()) "Via de map ${sync.folder}" else "Eigen server ${sync.url}", color = NVictColors.Text)
                             if (sync.status.isNotEmpty()) {
                                 Text(
                                     if (sync.busy) "Bezig met synchroniseren…" else sync.status,
@@ -131,18 +137,28 @@ fun SettingsScreen(
                         }
                         Line()
                         LinkRow("Nu synchroniseren") { onSyncNow() }
-                        Line()
-                        LinkRow("Koppelcode tonen") { showPairCode = true }
+                        if (sync.folder.isEmpty()) {
+                            Line()
+                            LinkRow("Koppelcode tonen") { showPairCode = true }
+                        }
                         Line()
                         LinkRow("Synchronisatie uitzetten") { syncOff = true }
                     } else {
-                        LinkRow("Instellen") { syncSetup = true }
+                        LinkRow("Via een map", "OneDrive, Google Drive, Synology Drive of een andere map") {
+                            onPickBackupFolder { picked -> if (picked != null) syncFolder = picked }
+                        }
+                        if (sync.status.isNotEmpty() && sync.problem && !syncSetup) {
+                            Text(sync.status, color = NVictColors.Overdue, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp))
+                        }
+                        Line()
+                        LinkRow("Eigen server (geavanceerd)") { syncSetup = true }
                     }
                 }
             }
+
             SectionTitle(
                 "Back-up",
-                "Een back-up is een versleuteld bestand met een eigen wachtwoord. Bewaar hem buiten je telefoon (bijvoorbeeld op de NAS). " +
+                "Een back-up is een versleuteld bestand met een eigen wachtwoord. Bewaar hem buiten je telefoon. " +
                     "Zonder back-up ben je bij een kapotte of verloren telefoon al je codes kwijt.\n\n" +
                     "Automatische back-up: kies één keer een map en een wachtwoord; daarna maakt de app na elke wijziging zelf een back-up " +
                     "(één bestand per dag, de laatste 10 blijven bewaard).\n\n" +
@@ -185,8 +201,8 @@ fun SettingsScreen(
 
             SectionTitle(
                 "Over",
-                "De codes staan versleuteld op dit toestel. De app maakt alleen verbinding met je eigen NAS, en alleen als je " +
-                    "synchroniseren hebt ingesteld."
+                "De codes staan versleuteld op dit toestel. De app maakt alleen verbinding met een eigen server op je " +
+                    "thuisnetwerk, en alleen als je dat zelf hebt ingesteld. Er gaat niets naar NVict of naar anderen."
             )
             AppCard {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -212,10 +228,10 @@ fun SettingsScreen(
             title = { Text("Kluis wissen na foute codes?") },
             text = {
                 Text(
-                    "Na ${AuthViewModel.WIPE_AFTER_CODES} foute codes achter elkaar wordt de kluis op dit toestel gewist. Je codes blijven op de NAS " +
-                        "staan, maar die zijn alleen terug te halen met de koppelcode. Noteer de koppelcode dus ergens buiten je telefoon " +
-                        "(Koppelcode tonen), of zorg dat er een tweede toestel gekoppeld is. Zonder koppelcode en zonder back-upbestand " +
-                        "ben je na het wissen alles kwijt."
+                    "Na ${AuthViewModel.WIPE_AFTER_CODES} foute codes achter elkaar wordt de kluis op dit toestel gewist. Wat gesynchroniseerd is blijft " +
+                        "bestaan, maar is alleen terug te halen met het wachtwoord van de map of de koppelcode van je eigen server. " +
+                        "Noteer dat dus ergens buiten je telefoon, of zorg dat er een tweede toestel meedoet. Zonder dat en zonder " +
+                        "back-upbestand ben je na het wissen alles kwijt."
                 )
             },
             confirmButton = { TextButton(onClick = { confirmWipe = false; onWipeAfter(AuthViewModel.WIPE_AFTER_CODES) }) { Text("Aanzetten", color = NVictColors.Overdue) } },
@@ -241,8 +257,8 @@ fun SettingsScreen(
                         Text(SyncKeys.format(sync.code), color = NVictColors.Cyan, fontFamily = FontFamily.Monospace, fontSize = 18.sp)
                     }
                     Text(
-                        "Vul deze code in op het andere toestel, samen met het adres van de NAS. Wie deze code heeft én bij " +
-                            "je NAS kan, kan je codes lezen: deel hem met niemand.",
+                        "Vul deze code in op het andere toestel, samen met het adres van de server. Wie deze code heeft én bij " +
+                            "je server kan, kan je codes lezen: deel hem met niemand.",
                         color = NVictColors.TextSecondary, fontSize = 13.sp
                     )
                 }
@@ -255,9 +271,24 @@ fun SettingsScreen(
         AlertDialog(
             onDismissRequest = { syncOff = false },
             title = { Text("Synchronisatie uitzetten?") },
-            text = { Text("Dit toestel synchroniseert dan niet meer. De codes blijven op dit toestel staan, en ook op de NAS en je andere toestellen.") },
+            text = { Text("Dit toestel synchroniseert dan niet meer. De codes blijven op dit toestel staan, en ook in de map of op de server en op je andere toestellen.") },
             confirmButton = { TextButton(onClick = { syncOff = false; onSyncOff() }) { Text("Uitzetten", color = NVictColors.Overdue) } },
             dismissButton = { TextButton(onClick = { syncOff = false }) { Text("Annuleren") } }
+        )
+    }
+
+    syncFolder?.let { folder ->
+        PasswordDialog(
+            title = "Synchroniseren via een map",
+            text = "Kies het wachtwoord voor het bestand in deze map, of vul het wachtwoord in dat je op je andere toestel al " +
+                "koos. Je hebt het op elk toestel één keer nodig; daarna onthoudt de app het versleuteld in de kluis. Bewaar het " +
+                "goed: zonder dit wachtwoord is het bestand niet te lezen.",
+            confirm = "Instellen",
+            repeat = true,
+            busy = false,
+            minLength = 8,
+            onConfirm = { password -> syncFolder = null; onFolderSync(folder, password) },
+            onCancel = { syncFolder = null }
         )
     }
 
@@ -346,7 +377,7 @@ private fun ChangeCodeDialog(busy: Boolean, onConfirm: (old: String, new: String
     )
 }
 
-/** Koppelen met de NAS: adres, en óf een nieuwe koppeling (eerste toestel) óf de koppelcode van een ander toestel. */
+/** Koppelen met de eigen server: adres, en óf een nieuwe koppeling (eerste toestel) óf de koppelcode van een ander toestel. */
 @Composable
 private fun SyncSetupDialog(sync: AuthViewModel.SyncUi, onConnect: (address: String, code: String) -> Unit, onClose: () -> Unit) {
     var address by rememberSaveable { mutableStateOf("") }
@@ -357,11 +388,11 @@ private fun SyncSetupDialog(sync: AuthViewModel.SyncUi, onConnect: (address: Str
     val ready = address.isNotBlank() && (first || SyncKeys.isValid(code)) && !sync.busy
     AlertDialog(
         onDismissRequest = { if (!sync.busy) onClose() },
-        title = { Text("Synchroniseren instellen") },
+        title = { Text("Eigen server") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
-                    value = address, onValueChange = { address = it }, label = { Text("Adres van de NAS (bijv. 192.168.1.50)") },
+                    value = address, onValueChange = { address = it }, label = { Text("Adres van de server (bijv. 192.168.1.50)") },
                     singleLine = true, enabled = !sync.busy,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                     modifier = Modifier.fillMaxWidth()

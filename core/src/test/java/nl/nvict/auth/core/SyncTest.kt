@@ -416,4 +416,64 @@ class VaultFeaturesTest {
         v = v.save(Entry(id = "b", issuer = "B", secret = "JBSWY3DPEHPK3PXP"), 2)
         assertTrue(first != AutoBackup.signature(v))
     }
+
+    /** Een map in het geheugen, die telt hoe vaak er geschreven is. */
+    private class MemoryFolder : FolderSync.Store {
+        val files = mutableMapOf<String, String>()
+        var writes = 0
+        override fun read(name: String): String? = files[name]
+        override fun write(name: String, text: String) {
+            files[name] = text
+            writes++
+        }
+    }
+
+    @Test
+    fun folderSyncBetweenTwoDevices() {
+        val folder = MemoryFolder()
+        val phone = FolderSync.Client(folder, "een lang wachtwoord", iterations = 1000)
+        val pc = FolderSync.Client(folder, "een lang wachtwoord", iterations = 1000)
+        var onPhone = Vault().save(Entry(id = "a", issuer = "A", secret = "JBSWY3DPEHPK3PXP"), 1)
+        // Eerste toestel maakt het bestand
+        var r = phone.sync(onPhone)
+        assertTrue(r.pushed)
+        assertEquals(1, folder.writes)
+        // Tweede toestel haalt de code op en heeft zelf niets nieuws: niet schrijven
+        var onPc = Vault()
+        r = pc.sync(onPc)
+        onPc = r.vault
+        assertTrue(r.pulled)
+        assertEquals(listOf("a"), onPc.visible.map { it.id })
+        assertEquals(1, folder.writes)
+        // Niets gewijzigd: geen schrijfactie, ook niet bij herhalen
+        phone.sync(onPhone)
+        pc.sync(onPc)
+        assertEquals(1, folder.writes)
+        // Beide wijzigen iets; na een ronde heen en weer hebben ze hetzelfde
+        onPc = onPc.save(Entry(id = "b", issuer = "B", secret = "JBSWY3DPEHPK3PXP"), 5)
+        onPhone = onPhone.trash(setOf("a"), 6)
+        onPc = pc.sync(onPc).vault
+        onPhone = phone.sync(onPhone).vault
+        onPc = pc.sync(onPc).vault
+        assertTrue(onPc.sameContent(onPhone))
+        assertEquals(listOf("b"), onPc.visible.map { it.id })
+        assertEquals(listOf("a"), onPc.trashed.map { it.id })
+        // Het bestand is ook als back-up terug te zetten
+        assertTrue(Backup.isBackup(folder.files.getValue(FolderSync.FILE)))
+    }
+
+    @Test
+    fun folderSyncRefusesAnotherPassword() {
+        val folder = MemoryFolder()
+        FolderSync.Client(folder, "een lang wachtwoord", iterations = 1000)
+            .sync(Vault().save(Entry(id = "a", issuer = "A", secret = "JBSWY3DPEHPK3PXP"), 1))
+        val before = folder.files.getValue(FolderSync.FILE)
+        try {
+            FolderSync.Client(folder, "iets heel anders", iterations = 1000).sync(Vault())
+            org.junit.Assert.fail("een ander wachtwoord hoort geweigerd te worden")
+        } catch (e: WrongCodeException) {
+            // goed: het bestand blijft zoals het was
+        }
+        assertEquals(before, folder.files.getValue(FolderSync.FILE))
+    }
 }

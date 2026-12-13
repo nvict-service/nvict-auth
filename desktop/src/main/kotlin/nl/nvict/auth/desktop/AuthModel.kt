@@ -16,6 +16,7 @@ import nl.nvict.auth.core.Appearance
 import nl.nvict.auth.core.AutoBackup
 import nl.nvict.auth.core.Backup
 import nl.nvict.auth.core.Entry
+import nl.nvict.auth.core.FolderSync
 import nl.nvict.auth.core.HttpTransport
 import nl.nvict.auth.core.OtpAuth
 import nl.nvict.auth.core.SyncClient
@@ -45,6 +46,8 @@ class AuthModel(dir: File) {
         val configured: Boolean = false,
         val url: String = "",
         val code: String = "",
+        /** Naam van de map bij synchroniseren via een map; leeg = via de eigen server. */
+        val folder: String = "",
         val busy: Boolean = false,
         val status: String = "",
         /** De laatste poging gaf een fout die aandacht vraagt (dus niet: even niet thuis). */
@@ -119,6 +122,10 @@ class AuthModel(dir: File) {
     private var key: ByteArray? = null
 
     private var syncSettings: SyncSettings? = null
+
+    /** Synchroniseren via een map (in plaats van de eigen server). */
+    private var folderSync: FolderSync.Settings? = null
+    private var folderClient: FolderSync.Client? = null
     private var syncRunning = false
     private var syncAgain = false
     private var syncTimer: Job? = null
@@ -287,6 +294,8 @@ class AuthModel(dir: File) {
         vaultFile = null
         key = null
         syncSettings = null
+        folderSync = null
+        folderClient = null
         publishedClients = null
         autoBackup = null
         backupJob?.cancel()
@@ -314,6 +323,9 @@ class AuthModel(dir: File) {
         key = k
         val sync = vaultFile?.syncSettings(k)
         syncSettings = sync
+        val viaFolder = if (sync == null) vaultFile?.folderSync(k) else null
+        folderSync = viaFolder
+        folderClient = viaFolder?.let { FolderSync.Client(FileFolder(File(it.folder)), it.password) }
         // Wat langer dan 30 dagen in de prullenbak zit gaat nu definitief weg
         val vault = opened.purge(now())
         if (!vault.sameContent(opened)) updateFile { it.write(k, vault) }
@@ -325,7 +337,11 @@ class AuthModel(dir: File) {
             it.copy(
                 stage = Stage.OPEN, vault = vault, busy = false, error = null, failedCodes = 0, clockOffset = 0,
                 weakCode = !prefs.bool(PREF_CODE_CHECKED, false),
-                sync = if (sync != null) SyncUi(configured = true, url = sync.url, code = sync.code) else SyncUi(),
+                sync = when {
+                    sync != null -> SyncUi(configured = true, url = sync.url, code = sync.code)
+                    viaFolder != null -> SyncUi(configured = true, folder = viaFolder.folder)
+                    else -> SyncUi()
+                },
                 autoBackup = if (backup != null) BackupUi(enabled = true, folder = backup.folder, status = lastBackupText()) else BackupUi()
             )
         }
@@ -391,6 +407,8 @@ class AuthModel(dir: File) {
         val old = key
         key = null
         syncSettings = null
+        folderSync = null
+        folderClient = null
         syncTimer?.cancel()
         syncSoon?.cancel()
         // Stond er nog een automatische back-up te wachten, dan nu meteen (het wachtwoord daarvoor is al bekend)
@@ -449,7 +467,7 @@ class AuthModel(dir: File) {
         scheduleBackup()
         updateFile { it.write(k, next) }
         // Kort wachten, zodat een paar wijzigingen achter elkaar in één keer naar de NAS gaan
-        if (syncSettings != null) {
+        if (syncSettings != null || folderSync != null) {
             syncSoon?.cancel()
             syncSoon = scope.launch {
                 delay(3000)
@@ -743,7 +761,7 @@ class AuthModel(dir: File) {
         val first = code.isBlank()
         when {
             url.isEmpty() -> {
-                _state.update { it.copy(sync = it.sync.copy(status = "Vul het adres van de NAS in.", problem = true)) }
+                _state.update { it.copy(sync = it.sync.copy(status = "Vul het adres van de server in.", problem = true)) }
                 return
             }
             !first && !SyncKeys.isValid(code) -> {
@@ -763,7 +781,9 @@ class AuthModel(dir: File) {
                 if (key !== k) return@launch
                 val settings = SyncSettings(url, SyncKeys.normalize(useCode))
                 syncSettings = settings
-                updateFile { it.withSyncSettings(k, settings) }
+                folderSync = null
+                folderClient = null
+                updateFile { it.withSyncSettings(k, settings).withFolderSync(k, null) }
                 _state.update {
                     it.copy(sync = SyncUi(configured = true, url = url, code = settings.code, status = "Gekoppeld"))
                 }
@@ -776,12 +796,51 @@ class AuthModel(dir: File) {
         }
     }
 
+    /**
+     * Synchroniseren via een map: alle toestellen delen één versleuteld bestand in [folder]. [password] is op elk
+     * toestel hetzelfde. Staat het bestand er al, dan moet het wachtwoord erbij horen.
+     */
+    fun folderSyncConnect(folder: String, password: String) {
+        val k = key ?: return
+        if (_state.value.sync.busy) return
+        if (password.length < FolderSync.MIN_PASSWORD) {
+            _state.update { it.copy(sync = it.sync.copy(status = "Het wachtwoord is minstens ${FolderSync.MIN_PASSWORD} tekens.", problem = true)) }
+            return
+        }
+        _state.update { it.copy(sync = it.sync.copy(busy = true, status = "Bezig met instellen…", problem = false)) }
+        scope.launch {
+            try {
+                val settings = FolderSync.Settings(folder, password)
+                val client = FolderSync.Client(FileFolder(File(folder)), password)
+                val local = _state.value.vault
+                // Leest het bestand als het er al is (controle van het wachtwoord) of maakt het aan
+                val result = withContext(Dispatchers.IO) { client.sync(local) }
+                if (key !== k) return@launch
+                syncSettings = null
+                folderSync = settings
+                folderClient = client
+                updateFile { it.withSyncSettings(k, null).withFolderSync(k, settings) }
+                takeRemote(k, result.vault)
+                _state.update { it.copy(sync = SyncUi(configured = true, folder = folder, status = "Ingesteld")) }
+                startSyncTimer()
+            } catch (e: WrongCodeException) {
+                _state.update {
+                    it.copy(sync = it.sync.copy(busy = false, problem = true, status = "In deze map staat al een bestand van NVict Auth met een ander wachtwoord. Gebruik het wachtwoord van je andere toestel."))
+                }
+            } catch (e: Exception) {
+                _state.update { it.copy(sync = it.sync.copy(busy = false, problem = true, status = "Instellen mislukt: ${e.message ?: "de map is niet bereikbaar"}")) }
+            }
+        }
+    }
+
     fun syncDisconnect() {
         val k = key ?: return
         syncSettings = null
+        folderSync = null
+        folderClient = null
         syncTimer?.cancel()
         syncSoon?.cancel()
-        updateFile { it.withSyncSettings(k, null) }
+        updateFile { it.withSyncSettings(k, null).withFolderSync(k, null) }
         if (_state.value.wipeAfter > 0) setWipeAfter(0)
         _state.update { it.copy(sync = SyncUi(), message = "Synchronisatie staat uit op deze pc") }
     }
@@ -790,12 +849,26 @@ class AuthModel(dir: File) {
         scope.launch { sync(manual = true) }
     }
 
+    /** Neemt over wat er van de server of uit de map kwam; wat intussen op deze pc gewijzigd is blijft staan. */
+    private fun takeRemote(k: ByteArray, remote: Vault) {
+        val current = _state.value.vault
+        val merged = current.merge(remote)
+        if (!merged.sameContent(current)) {
+            _state.update { it.copy(vault = merged) }
+            publishClients(merged)
+            scheduleBackup()
+            updateFile { it.write(k, merged) }
+        }
+    }
+
     /**
-     * Eén ronde: ophalen, samenvoegen, terugsturen. Niet bereikbaar (niet thuis, geen VPN) is geen fout:
-     * de volgende ronde probeert het opnieuw.
+     * Eén ronde: ophalen, samenvoegen, terugsturen; via de eigen server of via de map. Een server die niet bereikbaar
+     * is (niet thuis, geen VPN) is geen fout: de volgende ronde probeert het opnieuw.
      */
     private suspend fun sync(manual: Boolean) {
-        val settings = syncSettings ?: return
+        val nas = syncSettings
+        val folder = folderSync
+        if (nas == null && folder == null) return
         val k = key ?: return
         if (syncRunning) {
             syncAgain = true
@@ -805,27 +878,26 @@ class AuthModel(dir: File) {
         _state.update { it.copy(sync = it.sync.copy(busy = true)) }
         try {
             val local = _state.value.vault
-            val result = withContext(Dispatchers.IO) {
-                SyncClient(HttpTransport(settings.url), SyncKeys.fromCode(settings.code)).sync(local)
-            }
-            if (key === k && syncSettings == settings) {
-                // Intussen kan er op deze pc iets gewijzigd zijn: dat blijft staan
-                val current = _state.value.vault
-                val merged = current.merge(result.vault)
-                if (!merged.sameContent(current)) {
-                    _state.update { it.copy(vault = merged) }
-                    publishClients(merged)
-                    scheduleBackup()
-                    updateFile { it.write(k, merged) }
+            val client = folderClient
+            val fetched: Pair<Vault, Long?> = withContext(Dispatchers.IO) {
+                if (nas != null) {
+                    val result = SyncClient(HttpTransport(nas.url), SyncKeys.fromCode(nas.code)).sync(local)
+                    Pair(result.vault, result.clockOffsetMs)
+                } else {
+                    val result = (client ?: throw IllegalStateException("de map is niet ingesteld")).sync(local)
+                    Pair(result.vault, null)
                 }
+            }
+            if (key === k && syncSettings === nas && folderSync === folder) {
+                takeRemote(k, fetched.first)
                 val time = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm"))
                 // Een klok die meer dan een halve minuut afwijkt geeft codes die geweigerd kunnen worden
-                val offset = (result.clockOffsetMs ?: 0L) / 1000
+                val offset = (fetched.second ?: 0L) / 1000
                 _state.update {
                     it.copy(
                         clockOffset = if (kotlin.math.abs(offset) >= CLOCK_WARN_SECONDS) offset else 0,
                         sync = it.sync.copy(busy = false, status = "Gesynchroniseerd om $time", problem = false),
-                        message = if (manual) "Gesynchroniseerd met de NAS" else it.message
+                        message = if (manual) "Gesynchroniseerd" else it.message
                     )
                 }
             }
@@ -836,16 +908,22 @@ class AuthModel(dir: File) {
                     it.copy(
                         sync = it.sync.copy(
                             busy = false,
-                            status = if (away) "NAS nu niet bereikbaar (alleen thuis of via VPN)" else (e.message ?: "Synchroniseren mislukt"),
+                            status = if (away) "De server is nu niet bereikbaar (alleen thuis of via VPN)" else (e.message ?: "Synchroniseren mislukt"),
                             problem = !away
                         ),
                         message = if (manual) (e.message ?: "Synchroniseren mislukt") else it.message
                     )
                 }
             }
+        } catch (e: WrongCodeException) {
+            if (key === k) {
+                val text = "Het wachtwoord hoort niet bij het bestand in de map. Zet het synchroniseren uit en stel het opnieuw in."
+                _state.update { it.copy(sync = it.sync.copy(busy = false, status = text, problem = true), message = if (manual) text else it.message) }
+            }
         } catch (e: Exception) {
             if (key === k) {
-                _state.update { it.copy(sync = it.sync.copy(busy = false, status = "Synchroniseren mislukt: ${e.message}", problem = true)) }
+                val text = if (folder != null) "De map is nu niet bereikbaar: ${e.message}" else "Synchroniseren mislukt: ${e.message}"
+                _state.update { it.copy(sync = it.sync.copy(busy = false, status = text, problem = true), message = if (manual) text else it.message) }
             }
         } finally {
             syncRunning = false

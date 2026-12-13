@@ -63,7 +63,7 @@ fun SetupScreen(logo: Painter?, busy: Boolean, error: String?, helloAvailable: B
             Text(
                 "Kies een code voor de kluis op deze pc: minstens ${CodeRule.MIN_LENGTH} tekens en niet alleen cijfers. Die heb je " +
                     "nodig als Windows Hello niet werkt en om de code later te wijzigen. Je codes haal je daarna binnen " +
-                    "via Instellingen › Synchroniseren met de NAS.",
+                    "via Instellingen › Synchroniseren, of voeg je ze hier toe.",
                 color = NVictColors.TextSecondary, fontSize = 14.sp
             )
             SecretField(first, { first = it }, "Code (minstens ${CodeRule.MIN_LENGTH} tekens)", enabled = !busy)
@@ -79,7 +79,7 @@ fun SetupScreen(logo: Painter?, busy: Boolean, error: String?, helloAvailable: B
                 Text(if (busy) "Kluis wordt gemaakt…" else "Kluis maken")
             }
             Text(
-                "Let op: er is geen herstel. Zonder deze code en zonder back-up of NAS zijn de codes op deze pc niet terug te halen.",
+                "Let op: er is geen herstel. Zonder deze code en zonder back-up of synchronisatie zijn de codes op deze pc niet terug te halen.",
                 color = NVictColors.TextMuted, fontSize = 13.sp
             )
         }

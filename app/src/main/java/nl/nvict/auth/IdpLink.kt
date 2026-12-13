@@ -8,6 +8,14 @@ import android.content.Intent
  * Er gaan nooit codes of sleutels naar IDP lite.
  */
 object IdpLink {
+    /** IDP lite staat op dit toestel. Zonder IDP lite toont NVict Auth niets over klanten. */
+    fun installed(context: android.content.Context): Boolean = try {
+        context.packageManager.getPackageInfo(IDP_PACKAGE, 0)
+        true
+    } catch (e: Exception) {
+        false
+    }
+
     const val IDP_PACKAGE = "nl.nvict.idplite"
 
     /** IDP lite: klant kiezen (alleen voor NVict Auth); antwoord in [EXTRA_ID] en [EXTRA_NAME]. */
