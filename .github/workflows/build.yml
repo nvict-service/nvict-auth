@@ -138,7 +138,7 @@ jobs:
         run: |
           mkdir -p site/NVict_Auth site/updates
           cp "out/NVictAuth-1.0.${BUILD_NUMBER}-setup.msi" site/NVict_Auth/NVictAuth-setup.msi
-          cp web/privacy.html web/disclaimer.html site/NVict_Auth/
+          cp web/*.html site/NVict_Auth/
           SUM=$(sha256sum site/NVict_Auth/NVictAuth-setup.msi | cut -d' ' -f1)
           printf '{\n  "version": "1.0.%s",\n  "download_url": "https://www.nvict.nl/software/NVict_Auth/NVictAuth-setup.msi",\n  "sha256": "%s",\n  "release_date": "%s"\n}\n' \
             "${BUILD_NUMBER}" "$SUM" "$(date +%Y-%m-%d)" > site/updates/nvict_auth_version.json
@@ -150,6 +150,9 @@ jobs:
         shell: pwsh
         run: |
           ./msix/build.ps1 -Version "1.0.$env:BUILD_NUMBER" -Out "out\NVictAuth-1.0.$env:BUILD_NUMBER.msix" *>&1 | Tee-Object build-msix.log
+          # Testversie om zelf te installeren (tijdelijke handtekening + certificaat + Installeren.bat)
+          ./msix/sign-test.ps1 -Msix "out\NVictAuth-1.0.$env:BUILD_NUMBER.msix" -OutDir "build\storetest" *>&1 | Tee-Object -Append build-msix.log
+          Compress-Archive -Path "build\storetest\*" -DestinationPath "out\NVictAuth-Store-test-1.0.$env:BUILD_NUMBER.zip" -Force
 
       - name: MSIX-fout melden
         if: always()

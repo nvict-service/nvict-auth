@@ -217,9 +217,9 @@ fun SettingsScreen(
             val links = LocalUriHandler.current
             AppCard(Modifier.padding(top = 8.dp)) {
                 Column {
-                    LinkRow(tr("Privacyverklaring", "Privacy statement")) { runCatching { links.openUri(LEGAL_URL + "privacy.html") } }
+                    LinkRow(tr("Privacyverklaring", "Privacy statement")) { runCatching { links.openUri(LEGAL_URL + tr("privacy.html", "privacy_en.html")) } }
                     Line()
-                    LinkRow("Disclaimer") { runCatching { links.openUri(LEGAL_URL + "disclaimer.html") } }
+                    LinkRow("Disclaimer") { runCatching { links.openUri(LEGAL_URL + tr("disclaimer.html", "disclaimer_en.html")) } }
                 }
             }
         }

@@ -1,0 +1,26 @@
+﻿Disclaimer NVict Auth
+
+NVict Auth was made with care to keep your two-step verification codes safe. Please read this text carefully before you use the app or the program.
+
+Use at your own risk
+You use this software entirely at your own risk. Something can always go wrong, for example because of a broken or lost device, an error in Windows, Android or a cloud service, or because a file is changed in two places at the same time.
+
+Without your codes you cannot log in
+If you lose your vault, you may no longer be able to log in to the services you use NVict Auth for. So keep the recovery codes a service gives you when you set up two-step verification in a safe place outside NVict Auth.
+
+Keep your code and passwords safe
+The vault can only be opened with your code. A backup and the file used for syncing can only be read with the password you chose for it. Nobody can recover a forgotten code or password, not even NVict Service Sluis.
+
+Make a backup
+Turn on the automatic backup or make a backup yourself regularly, and keep it somewhere other than the device itself. Syncing is not a backup: what you delete on one device also disappears from the other.
+
+No liability
+NVict Service Sluis is not liable for damage arising from the use of this software. This includes loss of data, accounts you can no longer access, misuse of your data by others, recovery costs and consequential damage. This does not apply if the damage is the result of intent or gross negligence on the part of NVict Service Sluis.
+
+No warranty
+The software is provided as is, without any warranty. There is no guarantee that the program works without errors or that it is suitable for your situation.
+
+In doubt?
+Not sure whether you should use a feature? Then do not use it. The software is free and is provided without support.
+
+By installing or using the software you agree to this disclaimer.

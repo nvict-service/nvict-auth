@@ -1,11 +1,11 @@
 package nl.nvict.auth.desktop
 
-import nl.nvict.auth.core.tr
 import com.sun.jna.Native
 import com.sun.jna.Pointer
 import com.sun.jna.ptr.IntByReference
 import com.sun.jna.win32.StdCallLibrary
 import nl.nvict.auth.core.VersionCheck
+import nl.nvict.auth.core.tr
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
@@ -18,8 +18,11 @@ import java.security.MessageDigest
  */
 object Updates {
     const val CHECK_URL = "https://www.nvict.nl/software/updates/nvict_auth_version.json"
-    const val PRIVACY_URL = "https://www.nvict.nl/software/NVict_Auth/privacy.html"
-    const val DISCLAIMER_URL = "https://www.nvict.nl/software/NVict_Auth/disclaimer.html"
+    private const val SITE = "https://www.nvict.nl/software/NVict_Auth/"
+
+    /** De pagina in de taal van het programma. */
+    val PRIVACY_URL: String get() = SITE + tr("privacy.html", "privacy_en.html")
+    val DISCLAIMER_URL: String get() = SITE + tr("disclaimer.html", "disclaimer_en.html")
 
     private const val MAX_BYTES = 400L * 1024 * 1024
 

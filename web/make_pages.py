@@ -12,7 +12,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 
 PAGE = """<!doctype html>
-<html lang="nl">
+<html lang="{lang}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -55,7 +55,7 @@ def _is_heading(line):
     return len(line) <= 40 and not line.endswith((".", ":")) and not line.startswith("- ")
 
 
-def render(text):
+def render(text, lang="nl"):
     lines = [line.strip() for line in text.splitlines()]
     title = lines[0]
     parts, in_list = [], False
@@ -75,14 +75,16 @@ def render(text):
         parts.append(f"    <{tag}>{escape(line)}</{tag}>")
     if in_list:
         parts.append("    </ul>")
-    return PAGE.format(title=escape(title), body="\n".join(parts))
+    return PAGE.format(title=escape(title), body="\n".join(parts), lang=lang)
 
 
 def main():
     out = ROOT / "web"
-    for name in ("privacy", "disclaimer"):
+    # Nederlands (privacy.html) en Engels (privacy_en.html); de app opent de pagina in de taal van het toestel
+    for name in ("privacy", "disclaimer", "privacy_en", "disclaimer_en"):
         text = (ROOT / "legal" / f"{name}.txt").read_text(encoding="utf-8-sig")
-        (out / f"{name}.html").write_text(render(text), encoding="utf-8")
+        lang = "en" if name.endswith("_en") else "nl"
+        (out / f"{name}.html").write_text(render(text, lang), encoding="utf-8")
         print("Opgeslagen:", out / f"{name}.html")
 
 

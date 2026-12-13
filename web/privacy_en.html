@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy statement NVict Auth</title>
+<style>
+  :root { --text:#1f2430; --muted:#5b6475; --accent:#0d7fb0; --bg:#f6f7fb; --card:#fff; }
+  @media (prefers-color-scheme: dark) {
+    :root { --text:#e8ecf4; --muted:#a2abbd; --accent:#10a2dd; --bg:#0c0f16; --card:#151a24; }
+  }
+  body { margin:0; background:var(--bg); color:var(--text);
+         font:16px/1.6 "Segoe UI", system-ui, sans-serif; }
+  main { max-width:760px; margin:0 auto; padding:40px 16px 64px; }
+  .card { background:var(--card); border-radius:14px; padding:28px 32px;
+          box-shadow:0 1px 3px rgba(0,0,0,.08); }
+  h1 { font-size:28px; margin:0 0 6px; }
+  .sub { color:var(--muted); margin:0 0 24px; font-size:14px; }
+  h2 { font-size:18px; margin:28px 0 6px; color:var(--accent); }
+  p, li { color:var(--muted); }
+  ul { padding-left:20px; }
+  a { color:var(--accent); }
+  footer { text-align:center; color:var(--muted); font-size:13px; margin-top:24px; }
+</style>
+</head>
+<body>
+<main>
+  <div class="card">
+    <h1>Privacy statement NVict Auth</h1>
+    <p class="sub">NVict Service Sluis &middot; NVict Auth</p>
+    <p>This privacy statement is about NVict Auth by NVict Service Sluis: the app for Android and the program for Windows. It explains which data NVict Auth uses and what for.</p>
+    <h2>We do not collect personal data</h2>
+    <p>NVict Auth does not collect personal data and does not send any data about you, your device or your codes to NVict Service Sluis. No account is needed. NVict Auth uses no advertising, no tracking and no analytics services.</p>
+    <h2>Your codes stay with you</h2>
+    <p>The keys used to calculate your two-step verification codes are kept in a vault on your own device. That vault is encrypted with AES-256 and can only be opened with your code, your fingerprint or Windows Hello. NVict Service Sluis cannot read your vault and cannot recover a forgotten code.</p>
+    <h2>Syncing through a folder</h2>
+    <p>If you choose to sync through a folder, NVict Auth puts one encrypted file in the folder you select. If that is a folder of OneDrive, Google Drive, Synology Drive or another service, that service copies it to your other devices. NVict Auth itself does not connect to that service. The file can only be read with the password you choose yourself; the terms of the provider apply to the service itself.</p>
+    <h2>Syncing through your own server</h2>
+    <p>Those who run the NVict Auth server on their own NAS or computer can sync with it. NVict Auth then only connects to the address you enter yourself, and only to addresses on your own network or VPN. The server stores the vault encrypted and cannot read it.</p>
+    <h2>Connections to the internet</h2>
+    <p>The app for Android does not connect to the internet; the network permission of the app is only used for your own server on your own network, if you set one up. The program for Windows from www.nvict.nl checks for a new version and downloads a small file from www.nvict.nl to do so. Nothing about you is sent along, and you can turn this off in the settings. The version from the Microsoft Store does not check by itself: the Store updates it.</p>
+    <h2>What NVict Auth keeps on your device</h2>
+    <ul>
+      <li>The encrypted vault with your codes, groups and notes.</li>
+      <li>Settings, such as the theme, the lock time and which codes are already in a backup.</li>
+      <li>If you turn on opening with your fingerprint or Windows Hello: the key of the vault, wrapped with a key that can only be used after your fingerprint or Windows Hello.</li>
+    </ul>
+    <p>On Windows this is kept in the folder %APPDATA%\NVict Auth, on Android in the app&#x27;s own storage. The vault is not included in the Android backup. This data does not leave your device, except through the sync or the backup you set up yourself.</p>
+    <h2>Backup, import and export</h2>
+    <p>A backup is an encrypted file with its own password, in the place you choose. If you turn on the automatic backup, NVict Auth puts such a file in the folder you choose after every change. When importing, NVict Auth only reads the file you select.</p>
+    <h2>Camera and images</h2>
+    <p>The app for Android uses the camera only to scan a QR code. The image is processed on your device and is not stored or sent. If you select an image with a QR code or as a logo, NVict Auth only reads that image. The program for Windows can read a QR code from your screen; that too only happens on your own computer and nothing of it is kept.</p>
+    <h2>Clipboard and screenshots</h2>
+    <p>A copied code is cleared from the clipboard after the set time (30 seconds by default). Screenshots and screen recordings of NVict Auth are blocked; on Windows you can change that in the settings.</p>
+    <h2>Contact</h2>
+    <p>Do you have questions about this privacy statement? Please contact NVict Service Sluis through www.nvict.nl.</p>
+  </div>
+  <footer>&copy; NVict Service Sluis &middot; <a href="https://www.nvict.nl">www.nvict.nl</a></footer>
+</main>
+</body>
+</html>

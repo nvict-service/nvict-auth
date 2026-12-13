@@ -255,8 +255,16 @@ Doel: NVict Auth ook op nvict.nl, Google Play en de Microsoft Store, bruikbaar z
   aan het eind). Niet vertalen: sleutels, bestandsnamen, de labels van `SyncKeys` (anders past de koppelcode niet
   meer). Geen `const val` met een `tr`. De privacyverklaring, de disclaimer en de winkelteksten zijn alleen Nederlands.
   De Engelse teksten zijn door niemand nagelezen en niet op een toestel bekeken (lange woorden kunnen afbreken).
-- **Nog te doen:** productpagina op nvict.nl, schermafbeeldingen en teksten voor de winkels, Engelse versie van de
-  privacyverklaring (Google Play en de Store vragen die als de app in het Engels wordt aangeboden).
+- **Engelse teksten en winkels (v1.0.16):** `legal/privacy_en.txt`, `legal/disclaimer_en.txt` → `web/*_en.html`
+  (de app opent de pagina in de taal van het toestel). Winkelteksten NL + EN: `distribution/WINKELTEKSTEN.md`.
+- **Store-pakket testen:** het gewone `.msix` is niet ondertekend en dus niet te installeren (0x800B010A, gemeld door
+  Neil 13-12-2026). `msix/sign-test.ps1` maakt in de build een kopie met een wegwerpcertificaat;
+  `NVictAuth-Store-test-1.0.N.zip` = testpakket + `.cer` + `Installeren.bat`/`Verwijderen.bat` (`msix/test/`).
+  Naar de Store gaat het gewone `.msix`, nooit het testpakket.
+- **`NVictAuth-NAS-*.zip`** = de server voor de eigen NAS (`nas/`); alleen opnieuw neerzetten als `nas/server.py`
+  gewijzigd is (laatst 13-12-2026, kleine aanscherping). Hoort niet op de website of in een winkel.
+- **Nog te doen:** productpagina op nvict.nl, schermafbeeldingen. Vraag Neil 13-12-2026: het Windows-programma via
+  `_nvict_build` op zijn pc bouwen zoals zijn andere programma's; voorstel gedaan, wacht op zijn keuze.
 
 ## Plan
 

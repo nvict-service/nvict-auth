@@ -1,0 +1,36 @@
+﻿Privacy statement NVict Auth
+
+This privacy statement is about NVict Auth by NVict Service Sluis: the app for Android and the program for Windows. It explains which data NVict Auth uses and what for.
+
+We do not collect personal data
+NVict Auth does not collect personal data and does not send any data about you, your device or your codes to NVict Service Sluis. No account is needed. NVict Auth uses no advertising, no tracking and no analytics services.
+
+Your codes stay with you
+The keys used to calculate your two-step verification codes are kept in a vault on your own device. That vault is encrypted with AES-256 and can only be opened with your code, your fingerprint or Windows Hello. NVict Service Sluis cannot read your vault and cannot recover a forgotten code.
+
+Syncing through a folder
+If you choose to sync through a folder, NVict Auth puts one encrypted file in the folder you select. If that is a folder of OneDrive, Google Drive, Synology Drive or another service, that service copies it to your other devices. NVict Auth itself does not connect to that service. The file can only be read with the password you choose yourself; the terms of the provider apply to the service itself.
+
+Syncing through your own server
+Those who run the NVict Auth server on their own NAS or computer can sync with it. NVict Auth then only connects to the address you enter yourself, and only to addresses on your own network or VPN. The server stores the vault encrypted and cannot read it.
+
+Connections to the internet
+The app for Android does not connect to the internet; the network permission of the app is only used for your own server on your own network, if you set one up. The program for Windows from www.nvict.nl checks for a new version and downloads a small file from www.nvict.nl to do so. Nothing about you is sent along, and you can turn this off in the settings. The version from the Microsoft Store does not check by itself: the Store updates it.
+
+What NVict Auth keeps on your device
+- The encrypted vault with your codes, groups and notes.
+- Settings, such as the theme, the lock time and which codes are already in a backup.
+- If you turn on opening with your fingerprint or Windows Hello: the key of the vault, wrapped with a key that can only be used after your fingerprint or Windows Hello.
+On Windows this is kept in the folder %APPDATA%\NVict Auth, on Android in the app's own storage. The vault is not included in the Android backup. This data does not leave your device, except through the sync or the backup you set up yourself.
+
+Backup, import and export
+A backup is an encrypted file with its own password, in the place you choose. If you turn on the automatic backup, NVict Auth puts such a file in the folder you choose after every change. When importing, NVict Auth only reads the file you select.
+
+Camera and images
+The app for Android uses the camera only to scan a QR code. The image is processed on your device and is not stored or sent. If you select an image with a QR code or as a logo, NVict Auth only reads that image. The program for Windows can read a QR code from your screen; that too only happens on your own computer and nothing of it is kept.
+
+Clipboard and screenshots
+A copied code is cleared from the clipboard after the set time (30 seconds by default). Screenshots and screen recordings of NVict Auth are blocked; on Windows you can change that in the settings.
+
+Contact
+Do you have questions about this privacy statement? Please contact NVict Service Sluis through www.nvict.nl.
