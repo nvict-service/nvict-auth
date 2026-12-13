@@ -1,0 +1,40 @@
+# Metadata voor _nvict_build/release.py (zie _nvict_build/README.md).
+# NVict Auth is geen Python-programma: de stap 'exe' draait build_command (Gradle) in plaats van PyInstaller.
+
+app_id: NVictAuth
+app_name: "NVict Auth"
+app_publisher: "NVict Service"
+app_url: "https://www.nvict.nl/software/NVict_Auth/"
+app_copyright: "Copyright 2026 NVict Service"
+
+# Bronbestanden
+build_command: "python tools/build_windows.py"
+installer_script: NVict_Auth.iss
+release_notes: release_notes.txt
+icon: desktop/icon.ico
+version_module: version
+
+# Output namen (programmamap: dist/NVict_Auth/NVict Auth.exe)
+exe_name: "NVict Auth.exe"
+exe_subdir: NVict_Auth
+setup_name: NVict_Auth_Setup.exe
+version_json_name: nvict_auth_version.json
+
+ftp_subdir: /NVict_Auth
+ftp_updates_subdir: /updates
+
+download_url: "https://www.nvict.nl/software/NVict_Auth/NVict_Auth_Setup.exe"
+update_check_url: "https://www.nvict.nl/software/updates/nvict_auth_version.json"
+
+# Geen eigen certificaat: de installer voor nvict.nl is niet ondertekend; de Store ondertekent de MSIX.
+setup_signed: false
+
+# Microsoft Store (MSIX) - stap 'msix' bouwt Output/NVictAuth.msix. Zie msix/STORE_INDIENEN.md.
+# msix_identity_name is nog een GOK: na het reserveren van de naam controleren in Partner Center
+# (Productbeheer > Productidentiteit). De uitgever is hetzelfde account als de andere NVict-programma's.
+msix_enabled: true
+msix_identity_name: NVictService.NVictAuth
+msix_publisher: "CN=A36E9A1E-09A9-46C1-B87A-710DA70C8CBB"
+msix_publisher_display_name: "NVict Service"
+msix_display_name: "NVict Auth"
+msix_name: NVictAuth.msix

@@ -263,8 +263,32 @@ Doel: NVict Auth ook op nvict.nl, Google Play en de Microsoft Store, bruikbaar z
   Naar de Store gaat het gewone `.msix`, nooit het testpakket.
 - **`NVictAuth-NAS-*.zip`** = de server voor de eigen NAS (`nas/`); alleen opnieuw neerzetten als `nas/server.py`
   gewijzigd is (laatst 13-12-2026, kleine aanscherping). Hoort niet op de website of in een winkel.
-- **Nog te doen:** productpagina op nvict.nl, schermafbeeldingen. Vraag Neil 13-12-2026: het Windows-programma via
-  `_nvict_build` op zijn pc bouwen zoals zijn andere programma's; voorstel gedaan, wacht op zijn keuze.
+- **Nog te doen:** productpagina op nvict.nl, schermafbeeldingen.
+
+## Windows via _nvict_build (13-12-2026, wens Neil: zelfde als zijn andere programma's)
+
+**Dit vervangt wat hierboven staat over de MSI, het Store-pakket en de website-zip uit GitHub.**
+
+- **GitHub bouwt alleen nog Android**: release `android-v1.0.<run>` met APK, AAB en `NVictAuth-NAS-*.zip`; de job
+  compileert `:desktop` nog wel ter controle. Release-link voor Neil: `.../releases/tag/android-v1.0.N`. Alleen de
+  nieuwste Android-release blijft staan; releases van het Windows-programma (`v1.1.0` en hoger) blijven ongemoeid.
+- **Windows op de pc van Neil**, zie `BOUWEN.md`: `python build.py --no-sign` → `_nvict_build/release.py NVictAuth`.
+  `app_meta.yaml` (`build_command: python tools/build_windows.py` in plaats van PyInstaller; die mogelijkheid is op
+  13-12-2026 in `nvict-build` toegevoegd), `version.py` (`APP_VERSION`, begint bij 1.1.0; Gradle leest hem via
+  `NVICT_APP_VERSION` of uit het bestand), `release_notes.txt` (u-vorm), `NVict_Auth.iss` (Inno Setup, disclaimer
+  als licentie, haalt de oude MSI per gebruiker weg), `msix/AppxManifest.xml` (velden van `_nvict_build`).
+  `tools/build_windows.py`: zoekt JDK 17, zet `NVICT_DESKTOP_ONLY` (dan doet `:app` niet mee en is de Android SDK niet
+  nodig), draait `:core:test :desktop:createDistributable`, kopieert naar `dist/NVict_Auth/`.
+- **Update:** het programma haalt nu `NVict_Auth_Setup.exe` op (uit `nvict_auth_version.json`, met sha256) en start die.
+- **Pagina's in de stijl van de website** (wens Neil): `web/make_pages.py` gebruikt `info/disclaimer.html` van de
+  website (`C:\Users\NVict Service\NVict\Website\nvict-web`) als sjabloon: kop, menu, voet en opmaak blijven,
+  titel en tekst worden vervangen; `<base href="https://www.nvict.nl/info/">` houdt de verwijzingen kloppend.
+  `build.py` draait het bij elke build; zonder website (GitHub, sandbox) blijven de pagina's in `web/` zoals ze zijn.
+  Verandert het menu van de website, dan opnieuw bouwen. `--simple` geeft de eenvoudige opmaak.
+- **Store-pakket testen:** `msix\Testpakket maken.bat` (`msix/sign-test.ps1`) → `Output\storetest\Installeren.bat`.
+  Het testpakket uit GitHub (v1.0.16) werkte, met Windows Hello (Neil 13-12-2026).
+- **Niet getest:** de hele build op de pc (Gradle via `build_windows.py`, de Inno-installer, het weghalen van de oude
+  MSI, de MSIX uit `_nvict_build`), de update via de installer en de pagina's op de echte website.
 
 ## Plan
 

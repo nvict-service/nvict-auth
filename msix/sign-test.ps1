@@ -1,10 +1,12 @@
-# Maakt een testversie van het Store-pakket die op een eigen pc te installeren is. Het pakket voor de Store is niet
-# ondertekend (dat doet de Store) en laat zich daarom niet installeren. Hier krijgt een kopie een handtekening met een
-# wegwerpcertificaat; dat certificaat gaat mee, zodat msix\test\Installeren.bat het op de test-pc kan vertrouwen.
-#   powershell -ExecutionPolicy Bypass -File msix\sign-test.ps1 -Msix out\NVictAuth-1.0.14.msix -OutDir build\storetest
+# Maakt een testversie van het Store-pakket die op een eigen pc te installeren is. Het pakket voor de Store
+# (Output\NVictAuth.msix, gemaakt door build.py) is niet ondertekend (dat doet de Store) en laat zich daarom niet
+# installeren. Hier krijgt een kopie een handtekening met een wegwerpcertificaat; dat certificaat gaat mee, zodat
+# Installeren.bat het op de test-pc kan vertrouwen. Uitkomst: Output\storetest\ (dubbelklik daar op Installeren.bat).
+#   Dubbelklik op "Testpakket maken.bat", of:
+#   powershell -ExecutionPolicy Bypass -File msix\sign-test.ps1
 param(
-    [Parameter(Mandatory = $true)][string]$Msix,
-    [Parameter(Mandatory = $true)][string]$OutDir
+    [string]$Msix = '',
+    [string]$OutDir = ''
 )
 $ErrorActionPreference = 'Stop'
 $kits = Join-Path ${env:ProgramFiles(x86)} 'Windows Kits\10\bin'
@@ -13,8 +15,15 @@ $sdk = Get-ChildItem $kits -Directory | Where-Object { Test-Path (Join-Path $_.F
 if (-not $sdk) { throw 'signtool.exe niet gevonden (Windows SDK)' }
 $signtool = Join-Path $sdk.FullName 'x64\signtool.exe'
 
-$publisher = (Get-Content (Join-Path $PSScriptRoot 'identity.properties') | Where-Object { $_ -match '^publisher=' }) -replace '^publisher=', ''
-if (-not $publisher) { throw 'publisher ontbreekt in identity.properties' }
+$root = Split-Path -Parent $PSScriptRoot
+if (-not $Msix) { $Msix = Join-Path $root 'Output\NVictAuth.msix' }
+if (-not $OutDir) { $OutDir = Join-Path $root 'Output\storetest' }
+if (-not (Test-Path $Msix)) { throw "Pakket niet gevonden: $Msix (draai eerst build.py)" }
+
+# De uitgever staat in app_meta.yaml (msix_publisher: "CN=...")
+$line = Get-Content (Join-Path $root 'app_meta.yaml') | Where-Object { $_ -match '^msix_publisher:' } | Select-Object -First 1
+$publisher = ($line -replace '^msix_publisher:\s*', '').Trim().Trim('"')
+if (-not $publisher) { throw 'msix_publisher ontbreekt in app_meta.yaml' }
 
 New-Item $OutDir -ItemType Directory -Force | Out-Null
 $target = Join-Path $OutDir ((Split-Path $Msix -Leaf) -replace '\.msix$', '-test.msix')

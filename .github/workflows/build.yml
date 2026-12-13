@@ -8,6 +8,8 @@ on:
 permissions:
   contents: write
 
+# Bouwt de Android-app (APK voor de telefoon, AAB voor Google Play) en controleert of het Windows-programma nog
+# compileert. Het Windows-programma zelf wordt op de pc gebouwd via _nvict_build (build.py).
 # Eén build tegelijk: een nieuwe push breekt de lopende build af.
 concurrency:
   group: build-main
@@ -15,7 +17,7 @@ concurrency:
 
 jobs:
   android:
-    name: Android APK
+    name: Android-app
     runs-on: ubuntu-24.04
     env:
       BUILD_NUMBER: ${{ github.run_number }}
@@ -77,12 +79,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           NOTES: ${{ github.event.head_commit.message }}
         run: |
-          gh release create "v1.0.${BUILD_NUMBER}" out/* \
+          gh release create "android-v1.0.${BUILD_NUMBER}" out/* \
             --target "${{ github.sha }}" \
-            --title "NVict Auth 1.0.${BUILD_NUMBER}" \
+            --title "NVict Auth Android 1.0.${BUILD_NUMBER}" \
             --notes "${NOTES:-Handmatige build}"
 
-      # Alleen de nieuwste release blijft staan; oudere releases en tags zonder release gaan weg.
+      # Van de Android-releases blijft alleen de nieuwste staan. Releases van het Windows-programma (v1.1.0 en hoger,
+      # gemaakt op de pc door _nvict_build) blijven ongemoeid. De oude gezamenlijke releases v1.0.N gaan ook weg.
       - name: Oude releases opruimen
         if: github.ref == 'refs/heads/main'
         env:
@@ -90,93 +93,15 @@ jobs:
           KEEP: "1"
         run: |
           gh api "repos/${{ github.repository }}/releases?per_page=100" --paginate \
-            --jq 'sort_by(.published_at // .created_at) | reverse | .[] | "\(.id) \(.tag_name)"' \
+            --jq '[.[] | select(.tag_name | test("^(android-v|v1\\.0\\.[0-9]+$)"))] | sort_by(.published_at // .created_at) | reverse | .[] | "\(.id) \(.tag_name)"' \
             | tail -n +$((KEEP + 1)) | while read -r id tag; do
               echo "Release verwijderen: $tag"
               gh api -X DELETE "repos/${{ github.repository }}/releases/$id"
             done
           keep=$(gh api "repos/${{ github.repository }}/releases?per_page=100" --paginate --jq '.[].tag_name')
           gh api "repos/${{ github.repository }}/git/refs/tags" --paginate --jq '.[].ref' | sed 's#refs/tags/##' | while read -r tag; do
-            if ! grep -qx "$tag" <<< "$keep"; then
+            if grep -qE '^(android-v|v1\.0\.[0-9]+$)' <<< "$tag" && ! grep -qx "$tag" <<< "$keep"; then
               echo "Tag verwijderen: $tag"
               gh api -X DELETE "repos/${{ github.repository }}/git/refs/tags/$tag" || true
             fi
           done
-
-  windows:
-    name: Windows-programma
-    runs-on: windows-latest
-    needs: android
-    env:
-      BUILD_NUMBER: ${{ github.run_number }}
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v5
-
-      - name: Java 17
-        uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: '17'
-
-      - name: Gradle
-        uses: gradle/actions/setup-gradle@v5
-
-      - name: Bouwen (MSI)
-        shell: bash
-        run: |
-          set -o pipefail
-          ./gradlew --no-daemon :desktop:packageMsi :desktop:createDistributable 2>&1 | tee build.log
-          mkdir -p out
-          cp desktop/build/compose/binaries/main/msi/*.msi "out/NVictAuth-1.0.${BUILD_NUMBER}-setup.msi"
-
-      # Alles voor nvict.nl in één zip: uitpakken in de map "software" van de website. Het programma zoekt de
-      # nieuwe versie in updates/nvict_auth_version.json en controleert de download met de controlesom daarin.
-      - name: Bestanden voor de website
-        shell: bash
-        run: |
-          mkdir -p site/NVict_Auth site/updates
-          cp "out/NVictAuth-1.0.${BUILD_NUMBER}-setup.msi" site/NVict_Auth/NVictAuth-setup.msi
-          cp web/*.html site/NVict_Auth/
-          SUM=$(sha256sum site/NVict_Auth/NVictAuth-setup.msi | cut -d' ' -f1)
-          printf '{\n  "version": "1.0.%s",\n  "download_url": "https://www.nvict.nl/software/NVict_Auth/NVictAuth-setup.msi",\n  "sha256": "%s",\n  "release_date": "%s"\n}\n' \
-            "${BUILD_NUMBER}" "$SUM" "$(date +%Y-%m-%d)" > site/updates/nvict_auth_version.json
-          (cd site && 7z a -tzip "../out/NVictAuth-website-1.0.${BUILD_NUMBER}.zip" NVict_Auth updates > /dev/null)
-
-      # Pakket voor de Microsoft Store. Mislukt dit, dan komt de MSI er nog gewoon.
-      - name: Bouwen (MSIX voor de Store)
-        continue-on-error: true
-        shell: pwsh
-        run: |
-          ./msix/build.ps1 -Version "1.0.$env:BUILD_NUMBER" -Out "out\NVictAuth-1.0.$env:BUILD_NUMBER.msix" *>&1 | Tee-Object build-msix.log
-          # Testversie om zelf te installeren (tijdelijke handtekening + certificaat + Installeren.bat)
-          ./msix/sign-test.ps1 -Msix "out\NVictAuth-1.0.$env:BUILD_NUMBER.msix" -OutDir "build\storetest" *>&1 | Tee-Object -Append build-msix.log
-          Compress-Archive -Path "build\storetest\*" -DestinationPath "out\NVictAuth-Store-test-1.0.$env:BUILD_NUMBER.zip" -Force
-
-      - name: MSIX-fout melden
-        if: always()
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          if [ ! -f "out/NVictAuth-1.0.${BUILD_NUMBER}.msix" ] && [ -f build-msix.log ]; then
-            { echo "MSIX-pakket niet gemaakt (run ${{ github.run_number }}):"; echo '```'; tail -40 build-msix.log; echo '```'; } > msix.md
-            gh api "repos/${{ github.repository }}/commits/${{ github.sha }}/comments" -F body=@msix.md
-          fi
-
-      - name: Fouten melden
-        if: failure()
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          { echo "Windows-build mislukt (run ${{ github.run_number }}):"; echo '```'; grep -E "^e: |error:|FAILED|What went wrong|> Task .* FAILED|Exception|at line" build.log | head -60; echo '```'; } > err.md
-          gh api "repos/${{ github.repository }}/commits/${{ github.sha }}/comments" -F body=@err.md
-
-      - name: Aan release toevoegen
-        if: github.ref == 'refs/heads/main'
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh release upload "v1.0.${BUILD_NUMBER}" out/* --clobber

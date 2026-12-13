@@ -7,6 +7,6 @@ Installeren:  dubbelklik op Installeren.bat (Windows vraagt één keer om beheer
 Verwijderen:  dubbelklik op Verwijderen.bat (haalt het pakket en het certificaat weer weg).
 
 Let op:
-- Gebruik dit alleen om te testen. Upload naar de Store het gewone bestand NVictAuth-1.0.N.msix, niet dit testpakket.
+- Gebruik dit alleen om te testen. Upload naar de Store het gewone bestand Output\NVictAuth.msix, niet dit testpakket.
 - Verwijder het testpakket voordat u de echte versie uit de Store installeert.
 - De Store-versie heeft een eigen, afgeschermde gegevensmap. De koppeling met IDP lite werkt daarin niet.

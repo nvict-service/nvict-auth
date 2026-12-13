@@ -1,0 +1,7 @@
+Wat is er nieuw in NVict Auth 1.1.0:
+
+- Synchroniseren via een map die u zelf kiest (OneDrive, Google Drive, Synology Drive)
+- Nederlands en Engels: het programma volgt de taal van Windows
+- Zoekt zelf naar een nieuwe versie (uit te zetten in Instellingen)
+- Privacyverklaring en disclaimer via Instellingen
+- Nieuw installatieprogramma. Had u een eerdere versie, dan wordt die vanzelf vervangen; uw codes blijven staan

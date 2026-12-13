@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  MSIX-manifest (sjabloon) voor de Microsoft Store-versie van NVict Auth. msix/build.ps1 vult de velden met
-  een dollarteken en accolades in uit msix/identity.properties en het versienummer van de build.
+  MSIX-manifest (sjabloon) voor de Microsoft Store-versie van NVict Auth. _nvict_build vult de velden met
+  een dollarteken en accolades in uit app_meta.yaml en version.py (_nvict_build/nvict_build/msix.py).
 -->
 <Package
   xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
@@ -31,7 +31,7 @@
   </Resources>
 
   <Applications>
-    <Application Id="NVictAuth" Executable="NVict Auth.exe" EntryPoint="Windows.FullTrustApplication">
+    <Application Id="NVictAuth" Executable="${EXECUTABLE}" EntryPoint="Windows.FullTrustApplication">
       <uap:VisualElements
         DisplayName="${DISPLAY_NAME}"
         Description="NVict Auth: codes voor tweestapsverificatie"

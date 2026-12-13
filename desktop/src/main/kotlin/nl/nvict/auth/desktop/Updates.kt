@@ -66,7 +66,7 @@ object Updates {
     /** Haalt de installer op en controleert de controlesom. Klopt die niet, dan wordt het bestand weggegooid. */
     fun download(latest: VersionCheck.Latest): File {
         val dir = Files.createTempDirectory("NVictAuth_update_").toFile()
-        val file = File(dir, "NVictAuth-${latest.version.filter { it.isDigit() || it == '.' }}-setup.msi")
+        val file = File(dir, "NVict_Auth_Setup.exe")
         val digest = MessageDigest.getInstance("SHA-256")
         val connection = open(latest.url)
         try {
@@ -101,7 +101,8 @@ object Updates {
 
     /** Start de installer; het programma moet daarna zelf sluiten, anders kan de installer de bestanden niet vervangen. */
     fun install(file: File) {
-        ProcessBuilder("msiexec.exe", "/i", file.absolutePath).start()
+        // Via "start": het installatieprogramma mag dan zelf om beheerdersrechten vragen
+        ProcessBuilder("cmd.exe", "/c", "start", "\"\"", file.absolutePath).start()
     }
 
     fun browse(url: String) {

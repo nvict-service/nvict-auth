@@ -1,27 +1,32 @@
 # NVict Auth in de Microsoft Store en Google Play
 
-Elke build op GitHub zet in de release:
+Het Windows-programma wordt op de pc gebouwd met `python build.py --no-sign` (via `_nvict_build`, zie
+`BOUWEN.md`). Dat levert:
 
-- `NVictAuth-1.0.N.msix` — pakket voor de Microsoft Store (niet ondertekend: dat doet de Store);
-- `NVictAuth-1.0.N.aab` — bundel voor Google Play (ondertekend met `signing/nvict-auth.jks` = uploadsleutel);
-- `NVictAuth-website-1.0.N.zip` — alles voor nvict.nl: uitpakken in de map `software` van de website
-  (`NVict_Auth\NVictAuth-setup.msi`, `privacy.html`, `disclaimer.html` en `updates\nvict_auth_version.json`).
+- `Output\NVict_Auth_Setup.exe` — installatieprogramma voor nvict.nl (gaat vanzelf naar de websitemap, met de
+  privacyverklaring, de disclaimer en `updates\nvict_auth_version.json`);
+- `Output\NVictAuth.msix` — pakket voor de Microsoft Store (niet ondertekend: dat doet de Store).
+
+De Android-app komt van GitHub (release `android-v1.0.N`): `NVictAuth-1.0.N.aab` voor Google Play (ondertekend met
+`signing/nvict-auth.jks` = uploadsleutel) en `NVictAuth-1.0.N.apk` voor de eigen telefoon.
 
 ## Stand
 
 - Naam **NVict Auth** nog niet gereserveerd in Partner Center en nog geen app in de Play Console.
-- `identity_name` in `msix/identity.properties` is een **gok** (`NVictService.NVictAuth`); de uitgever is hetzelfde
+- `msix_identity_name` in `app_meta.yaml` is een **gok** (`NVictService.NVictAuth`); de uitgever is hetzelfde
   account als de andere NVict-programma's.
-- Het MSIX-pakket is nog nooit geïnstalleerd of getest. Onzeker: of Windows Hello (loopt via Windows PowerShell)
-  binnen een Store-pakket werkt. De koppeling met IDP lite werkt in de Store-versie niet (de gegevensmap van een
-  Store-app is afgeschermd); wie IDP lite gebruikt neemt de versie van nvict.nl.
+- Het Store-pakket is als testpakket geïnstalleerd en Windows Hello werkt erin (Neil, 13-12-2026). Zelf testen:
+  `msix\Testpakket maken.bat` na een build; daarna `Output\storetest\Installeren.bat`.
+- De koppeling met IDP lite werkt in de Store-versie niet (de gegevensmap van een Store-app is afgeschermd); wie
+  IDP lite gebruikt neemt de versie van nvict.nl.
 - De Store-versie zoekt niet zelf naar updates (`Updates.packaged`).
+- Teksten voor beide winkels: `distribution/WINKELTEKSTEN.md`.
 
 ## Microsoft Store
 
 1. https://partner.microsoft.com/dashboard → Apps en games → Nieuw product → MSIX- of PWA-app → naam **NVict Auth**.
 2. Productbeheer → Productidentiteit: vergelijk `Package/Identity/Name` en `Publisher` met
-   `msix/identity.properties`. Wijkt er iets af: aanpassen, opnieuw bouwen.
+   `msix_identity_name` en `msix_publisher` in `app_meta.yaml`. Wijkt er iets af: aanpassen, opnieuw bouwen.
 3. Privacybeleid: https://www.nvict.nl/software/NVict_Auth/privacy.html (moet eerst online staan).
 4. Prijs gratis, categorie Beveiliging, leeftijd 3+. Beperkte mogelijkheid: alleen `runFullTrust`. Toelichting
    (Engels, max. 500 tekens):

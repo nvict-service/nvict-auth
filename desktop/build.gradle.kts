@@ -1,4 +1,5 @@
-// Windows-programma van NVict Auth (Compose Desktop). Levert een installatiebestand (MSI) via GitHub Actions.
+// Windows-programma van NVict Auth (Compose Desktop). De uitgave wordt op de pc gebouwd via _nvict_build
+// (build.py → tools/build_windows.py → :desktop:createDistributable); GitHub compileert alleen ter controle.
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 
 plugins {
@@ -7,8 +8,11 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-val buildNumber = System.getenv("BUILD_NUMBER")?.toIntOrNull() ?: 1
-val appVersion = "1.0.$buildNumber"
+// Versie van het Windows-programma: version.py in de hoofdmap (zoals de andere NVict-programma's); _nvict_build geeft
+// hem mee in NVICT_APP_VERSION.
+val appVersion: String = System.getenv("NVICT_APP_VERSION")?.takeIf { it.isNotBlank() }
+    ?: Regex("""APP_VERSION\s*=\s*"([0-9.]+)"""").find(rootProject.file("version.py").readText())?.groupValues?.get(1)
+    ?: "1.0.0"
 
 // Versienummer in het programma beschikbaar maken (Instellingen, onderaan)
 tasks.withType<ProcessResources> {

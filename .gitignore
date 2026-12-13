@@ -10,3 +10,8 @@ build/
 *.jks
 *.keystore
 !signing/nvict-auth.jks
+
+# Uitkomst van de build op de pc (_nvict_build)
+/dist/
+/Output/
+__pycache__/
