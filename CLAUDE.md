@@ -297,8 +297,9 @@ Doel: NVict Auth ook op nvict.nl, Google Play en de Microsoft Store, bruikbaar z
   niet `SynologyDrive\Apps\NVictPython` (die mappen zijn leeg).
 - Productpagina `nvict-auth.html` + `nvict-auth.css` + `images/nvict_auth_logo.png` / `nvict_auth_scherm.jpg` staan in
   de websitemap (bron: `distribution/website/`, gemaakt van `nvict-sync.html`). Op `Software-Download.html` staat
-  NVict Auth als extra vak (`id="sec-nvauth"`, kopie van het vak van NVict Sync). Nog niet in het menu Software (dat
-  staat in de kop van elke pagina). Het blauwe vak op de productpagina wacht op de links naar de Store en Google Play.
+  NVict Auth als extra vak (`id="sec-nvauth"`, kopie van het vak van NVict Sync). Het menu Software heeft geen
+  uitklaplijst meer (wens Neil 13-12-2026): op alle 34 pagina's is alleen de link naar `software-download` gebleven;
+  een nieuw programma komt dus alleen als vak op die pagina. Het blauwe vak op de productpagina wacht op de links naar de Store en Google Play.
 
 ## Schermafbeeldingen voor de winkels (13-12-2026, vraag Neil)
 
