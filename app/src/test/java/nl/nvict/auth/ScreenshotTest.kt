@@ -108,7 +108,13 @@ class ScreenshotTest {
         groups = {}, trashScreen = {}, settings = {}, lock = {}
     )
 
+    /** Wacht tot de codes nog ruim geldig zijn, zodat ze niet rood (bijna verlopen) in beeld staan. */
+    private fun calm() {
+        while ((System.currentTimeMillis() / 1000) % 30 !in 2..14) Thread.sleep(200)
+    }
+
     private fun shot(name: String, theme: String, content: @Composable () -> Unit) {
+        calm()
         Look.update { copy(theme = theme, accent = "blue", textSize = "normal") }
         rule.setContent {
             NVictTheme {
@@ -150,8 +156,9 @@ class ScreenshotTest {
 
     private companion object {
         val SECRETS = listOf(
-            "JBSWY3DPEHPK3PXP", "KRSXG5CTMVRXEZLU", "MFRGGZDFMZTWQ2LK", "NBSWY3DPO5XXE3DE", "GEZDGNBVGY3TQOJQ",
-            "ONSWG4TFORRW6ZDF", "MZXW6YTBOIFA2CQK"
+            "GARUVX2J4W7J7ZAW", "FJVWZVH3ABWADA44", "TCWIU27XAJVHVFVF", "PWCZ5WK3TPVCYIG7", "UVWOSTF6GMV3G3K4",
+            "2HI5RJIWYT2MUF53", "2ZSQDZDFAORVBQ3H", "ZVMIK6CY66K7CNXM", "J2UQIJBI3YPULQXV", "UHP35HRU73HYB4ZL",
+            "B3VPCHI62YAJXO3X", "ZGWC6SN6B43BFN3N", "ALR5RDJDKKBQTVC2", "PQDH5IATGJ3SVWJO"
         )
     }
 }
