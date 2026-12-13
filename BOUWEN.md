@@ -4,6 +4,9 @@ Zelfde werkwijze als NVict Pass en de andere NVict-programma's.
 
 ## Eenmalig
 
+In één keer: in de map `_nvict_build` eerst `git pull`, dan dubbelklikken op `NVict Auth instellen.bat`. Dat doet
+de stappen hieronder en draait de eerste build. Met de hand:
+
 1. Deze repo staat als map `NVict-Auth` naast `_nvict_build`:
    `C:\Users\NVict Service\Documents\Apps\NVictPython\NVict-Auth`
    (`git clone https://github.com/nvict-service/nvict-auth NVict-Auth`).
