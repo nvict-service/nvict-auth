@@ -32,6 +32,18 @@ android {
         }
     }
 
+    // Schermafbeeldingen: gradlew :app:testDebugUnitTest -PshotDir=<map> -PshotLang=nl (zie ScreenshotTest)
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+            all {
+                it.systemProperty("nvict.shotDir", (project.findProperty("shotDir") as String?).orEmpty())
+                it.systemProperty("nvict.shotLang", (project.findProperty("shotLang") as String?) ?: "nl")
+                it.systemProperty("roborazzi.test.record", "true")
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
@@ -85,4 +97,15 @@ dependencies {
     // QR-code scannen in de app zelf met de open bibliotheek ZXing (geen Google Play-services, niets verlaat het toestel)
     implementation("com.journeyapps:zxing-android-embedded:4.3.0")
     implementation("com.google.zxing:core:3.5.3")
+
+    // Schermafbeeldingen voor de winkels (ScreenshotTest): de echte schermen, getekend zonder telefoon
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("androidx.test.ext:junit:1.2.1")
+    testImplementation("org.robolectric:robolectric:4.13")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi:1.26.0")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.26.0")
+    testImplementation(composeBom)
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    debugImplementation(composeBom)
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
 }

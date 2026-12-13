@@ -43,6 +43,15 @@ dependencies {
     implementation("net.java.dev.jna:jna-platform:5.14.0")
     // QR-codes lezen en tonen, in het programma zelf
     implementation("com.google.zxing:core:3.5.3")
+
+    testImplementation("junit:junit:4.13.2")
+}
+
+// Schermafbeeldingen voor de winkels: gradlew :desktop:test -PshotDir=<map> -PshotLang=nl (zie ScreenshotTest)
+tasks.withType<Test> {
+    systemProperty("nvict.shotDir", (project.findProperty("shotDir") as String?).orEmpty())
+    systemProperty("nvict.shotLang", (project.findProperty("shotLang") as String?) ?: "nl")
+    systemProperty("java.awt.headless", "true")
 }
 
 compose.desktop {
