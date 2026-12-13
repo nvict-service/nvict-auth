@@ -136,6 +136,14 @@ getekend op GitHub, zonder telefoon of pc. Daardoor ontbreken de statusbalk van 
 en staat Windows Hello op "niet ingesteld". Opnieuw maken: GitHub › Actions › Schermafbeeldingen › Run workflow
 (de tests staan in `app/src/test` en `desktop/src/test`).
 
-## Nog zelf te maken
+## Overige afbeeldingen
 
-- **Play-pictogram** 512×512: `desktop/icon.png` is bruikbaar. **Functieafbeelding** 1024×500 voor Google Play.
+- **Functieafbeelding voor Google Play** (1024×500): `distribution/play/functieafbeelding-1024x500.png` (Nederlands).
+- **Play-pictogram** 512×512: `desktop/icon.png`.
+
+## Productpagina voor nvict.nl
+
+`distribution/website/`: `nvict-auth.html`, `nvict-auth.css` en twee afbeeldingen in `images/`, gemaakt naar het
+voorbeeld van `nvict-sync.html`. Zet ze in de hoofdmap van de website (de afbeeldingen in `images/`); het adres wordt
+`https://nvict.nl/nvict-auth`. Nog zelf doen: NVict Auth in het menu Software en op de pagina Software-download
+zetten, en de link naar de Store en Google Play in het blauwe vak zodra die er zijn.
