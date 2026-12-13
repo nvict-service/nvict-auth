@@ -31,8 +31,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-
-const val MIN_CODE_LENGTH = 6
+import nl.nvict.auth.desktop.CodeRule
 
 @Composable
 private fun Brand(logo: Painter?) {
@@ -48,11 +47,11 @@ fun SetupScreen(logo: Painter?, busy: Boolean, error: String?, helloAvailable: B
     var second by remember { mutableStateOf("") }
     var withHello by remember { mutableStateOf(true) }
     val problem = when {
-        first.isNotEmpty() && first.length < MIN_CODE_LENGTH -> "Minstens $MIN_CODE_LENGTH tekens"
+        first.isNotEmpty() && !CodeRule.ok(first) -> CodeRule.problem(first)
         second.isNotEmpty() && first != second -> "De twee codes zijn niet gelijk"
         else -> error
     }
-    val ready = first.length >= MIN_CODE_LENGTH && first == second && !busy
+    val ready = CodeRule.ok(first) && first == second && !busy
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally
@@ -62,12 +61,12 @@ fun SetupScreen(logo: Painter?, busy: Boolean, error: String?, helloAvailable: B
         Gap(24.dp)
         Column(Modifier.width(440.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(
-                "Kies een code voor de kluis op deze pc. Die heb je nodig als Windows Hello niet werkt en om de code " +
-                    "later te wijzigen. Het mag dezelfde code zijn als op je telefoon. Je codes haal je daarna binnen " +
+                "Kies een code voor de kluis op deze pc: minstens ${CodeRule.MIN_LENGTH} tekens en niet alleen cijfers. Die heb je " +
+                    "nodig als Windows Hello niet werkt en om de code later te wijzigen. Je codes haal je daarna binnen " +
                     "via Instellingen › Synchroniseren met de NAS.",
                 color = NVictColors.TextSecondary, fontSize = 14.sp
             )
-            SecretField(first, { first = it }, "Code (cijfers of tekst)", enabled = !busy)
+            SecretField(first, { first = it }, "Code (minstens ${CodeRule.MIN_LENGTH} tekens)", enabled = !busy)
             SecretField(second, { second = it }, "Code nog een keer", enabled = !busy, onEnter = { if (ready) onCreate(first, withHello && helloAvailable) })
             if (helloAvailable) {
                 Row(verticalAlignment = Alignment.CenterVertically) {

@@ -85,6 +85,8 @@ class AuthModel(dir: File) {
         val hideFromCapture: Boolean = true,
         /** Seconden waarna een gekopieerde code van het klembord gaat (0 = niet). */
         val clipSeconds: Int = 30,
+        /** De code van de kluis voldoet niet (aantoonbaar) aan de eisen voor de pc. */
+        val weakCode: Boolean = false,
         val sync: SyncUi = SyncUi(),
         val autoBackup: BackupUi = BackupUi(),
         val sortCustom: Boolean = false,
@@ -222,8 +224,10 @@ class AuthModel(dir: File) {
         _state.update { it.copy(busy = true, error = null) }
         scope.launch {
             try {
+                CodeRule.problem(code)?.let { throw IllegalArgumentException(it) }
                 val (created, newKey) = withContext(Dispatchers.Default) { VaultFile.create(code.toCharArray()) }
                 withContext(writer) { writeToDisk(created) }
+                prefs.put(PREF_CODE_CHECKED, true)
                 vaultFile = created
                 key = newKey
                 _state.update { it.copy(stage = Stage.OPEN, vault = Vault(), busy = false, helloEnabled = false) }
@@ -244,6 +248,8 @@ class AuthModel(dir: File) {
                     val k = f.unlock(code.toCharArray())
                     k to f.read(k)
                 }
+                // Nu de code bekend is: voldoet hij aan de eisen voor de pc?
+                prefs.put(PREF_CODE_CHECKED, CodeRule.ok(code))
                 opened(k, vault)
             } catch (e: WrongCodeException) {
                 wrongCode()
@@ -318,6 +324,7 @@ class AuthModel(dir: File) {
         _state.update {
             it.copy(
                 stage = Stage.OPEN, vault = vault, busy = false, error = null, failedCodes = 0, clockOffset = 0,
+                weakCode = !prefs.bool(PREF_CODE_CHECKED, false),
                 sync = if (sync != null) SyncUi(configured = true, url = sync.url, code = sync.code) else SyncUi(),
                 autoBackup = if (backup != null) BackupUi(enabled = true, folder = backup.folder, status = lastBackupText()) else BackupUi()
             )
@@ -412,6 +419,7 @@ class AuthModel(dir: File) {
         _state.update { it.copy(busy = true) }
         scope.launch {
             try {
+                CodeRule.problem(newCode)?.let { throw IllegalArgumentException(it) }
                 withContext(Dispatchers.Default) { f.unlock(oldCode.toCharArray()) }
                 withContext(writer) {
                     val current = vaultFile ?: return@withContext
@@ -419,7 +427,8 @@ class AuthModel(dir: File) {
                     writeToDisk(next)
                     vaultFile = next
                 }
-                _state.update { it.copy(busy = false, message = "De code is gewijzigd") }
+                prefs.put(PREF_CODE_CHECKED, true)
+                _state.update { it.copy(busy = false, weakCode = false, message = "De code is gewijzigd") }
             } catch (e: WrongCodeException) {
                 _state.update { it.copy(busy = false, message = "De huidige code klopt niet") }
             } catch (e: Exception) {
@@ -877,6 +886,11 @@ class AuthModel(dir: File) {
         _state.update { it.copy(wipeAfter = count) }
     }
 
+    /** "Later": de vraag om een sterkere code komt bij het volgende openen terug. */
+    fun dismissWeakCode() {
+        _state.update { it.copy(weakCode = false) }
+    }
+
     fun setClipSeconds(seconds: Int) {
         prefs.put(PREF_CLIP_SECONDS, seconds)
         _state.update { it.copy(clipSeconds = seconds) }
@@ -887,6 +901,8 @@ class AuthModel(dir: File) {
         private const val PREF_LOCK_MINIMIZE = "lock_minimize"
         private const val PREF_HIDE_CAPTURE = "hide_capture"
         private const val PREF_CLIP_SECONDS = "clip_seconds"
+        /** true zodra vaststaat dat de code van de kluis aan [CodeRule] voldoet. */
+        private const val PREF_CODE_CHECKED = "code_checked"
         private const val MAX_IMPORT_BYTES = 20L * 1024 * 1024
         private const val SYNC_EVERY_MS = 120_000L
         private const val PREF_SORT_CUSTOM = "sort_custom"

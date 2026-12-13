@@ -193,9 +193,14 @@ synchroniseren via de eigen NAS (alleen thuisnetwerk/VPN). Android-app en Window
 - Beveiliging nagelopen: versleuteling, vergrendelen (echte klok), klembord, NAS-server, koppeling met IDP lite en de
   lijst met Klant-id's waren in orde. Aangescherpt: `/show` op de pc weigert verzoeken met een `Origin`-kop (webpagina's);
   `nas/server.py` zet `auth.key` op 600 en weigert een handtekening die geen 64 hex-tekens is.
-- Bekende grens: de code van de kluis is minimaal 6 tekens. Wie het kluisbestand van de pc in handen krijgt
-  (`%APPDATA%\NVict Auth\vault.json`), kan een korte code met alleen cijfers snel raden. Advies aan Neil: op de pc een
-  langere code met letters.
+- **Sterkere code op de pc (v1.0.12, keuze Neil 13-12-2026):** `desktop/CodeRule.kt`: minstens 10 tekens, niet alleen
+  cijfers, minstens 4 verschillende tekens. Reden: het kluisbestand staat in `%APPDATA%\NVict Auth\vault.json`; wie dat
+  bestand heeft kan een korte cijfercode in minuten raden. Geldt bij een nieuwe kluis en bij Code wijzigen (ook in
+  `AuthModel` zelf). Bestaande kluis: `code_checked` in `settings.properties` wordt true zodra vaststaat dat de code
+  voldoet (openen met de code, of wijzigen). Zolang dat niet zo is, vraagt het programma bij elk openen om de code te
+  wijzigen (`UiState.weakCode`, venster in `MainScreen`). Bewust met een knop "Later": wie alleen Windows Hello gebruikt
+  en zijn code kwijt is, mag niet buitengesloten worden van zijn 2FA-codes. Op Android blijft het minimum 6 tekens
+  (andere apps kunnen daar niet bij het kluisbestand).
 
 ## Plan
 

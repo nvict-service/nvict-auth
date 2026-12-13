@@ -67,6 +67,7 @@ import nl.nvict.auth.core.Vault
 import nl.nvict.auth.desktop.AuthModel
 import nl.nvict.auth.desktop.Qr
 import java.io.File
+import nl.nvict.auth.desktop.CodeRule
 
 /** Wat het scherm van het venster nodig heeft (bestanden kiezen, klembord, schermopname). */
 class Host(
@@ -263,6 +264,19 @@ fun MainScreen(state: AuthModel.UiState, model: AuthModel, host: Host) {
         )
         Dlg.Groups -> GroupsDialog(vault, model) { dialog = null }
         Dlg.Settings -> SettingsDialog(state, model, host) { dialog = null }
+    }
+
+    // De code van de kluis voldoet niet (aantoonbaar) aan de eisen voor de pc: bij elk openen vragen om hem te wijzigen
+    if (state.weakCode && dialog == null) {
+        ChangeCodeDialog(
+            busy = state.busy,
+            intro = "De code van de kluis op deze pc moet sterker: minstens ${CodeRule.MIN_LENGTH} tekens en niet alleen cijfers. " +
+                "Het kluisbestand staat in je gebruikersmap; met een korte code is het snel te kraken als iemand dat bestand in " +
+                "handen krijgt. Voldoet je huidige code al, vul die dan ook in als nieuwe code.",
+            cancel = "Later",
+            onChange = { old, new -> model.changeCode(old, new) },
+            onCancel = { model.dismissWeakCode() }
+        )
     }
 
     if (state.backupToRestore != null) {

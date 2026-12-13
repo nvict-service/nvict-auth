@@ -57,6 +57,7 @@ import nl.nvict.auth.core.SyncKeys
 import nl.nvict.auth.core.Totp
 import nl.nvict.auth.core.Vault
 import nl.nvict.auth.desktop.AuthModel
+import nl.nvict.auth.desktop.CodeRule
 import nl.nvict.auth.desktop.IdpClient
 import nl.nvict.auth.desktop.IdpLink
 import nl.nvict.auth.desktop.Qr
@@ -597,29 +598,37 @@ fun SettingsDialog(state: AuthModel.UiState, model: AuthModel, host: Host, onClo
     }
 }
 
+/** [intro] = uitleg bovenaan (bij een code die niet meer aan de eisen voldoet); [cancel] = tekst van de tweede knop. */
 @Composable
-private fun ChangeCodeDialog(busy: Boolean, onChange: (old: String, new: String) -> Unit, onCancel: () -> Unit) {
+fun ChangeCodeDialog(
+    busy: Boolean,
+    intro: String? = null,
+    cancel: String = "Annuleren",
+    onChange: (old: String, new: String) -> Unit,
+    onCancel: () -> Unit
+) {
     var old by remember { mutableStateOf("") }
     var first by remember { mutableStateOf("") }
     var second by remember { mutableStateOf("") }
     val problem = when {
-        first.isNotEmpty() && first.length < MIN_CODE_LENGTH -> "Minstens $MIN_CODE_LENGTH tekens"
+        first.isNotEmpty() && !CodeRule.ok(first) -> CodeRule.problem(first)
         second.isNotEmpty() && first != second -> "De twee nieuwe codes zijn niet gelijk"
         else -> null
     }
-    val ready = old.isNotEmpty() && first.length >= MIN_CODE_LENGTH && first == second && !busy
+    val ready = old.isNotEmpty() && CodeRule.ok(first) && first == second && !busy
     AlertDialog(
         onDismissRequest = onCancel,
         title = { Text("Code wijzigen") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (intro != null) Text(intro, color = NVictColors.TextSecondary, fontSize = 13.sp)
                 SecretField(old, { old = it }, "Huidige code")
-                SecretField(first, { first = it }, "Nieuwe code")
+                SecretField(first, { first = it }, "Nieuwe code (minstens ${CodeRule.MIN_LENGTH} tekens)")
                 SecretField(second, { second = it }, "Nieuwe code nog een keer", onEnter = { if (ready) onChange(old, first) })
                 if (problem != null) Text(problem, color = NVictColors.Overdue, fontSize = 13.sp)
             }
         },
         confirmButton = { TextButton(onClick = { onChange(old, first) }, enabled = ready) { Text("Wijzigen") } },
-        dismissButton = { TextButton(onClick = onCancel) { Text("Annuleren") } }
+        dismissButton = { TextButton(onClick = onCancel) { Text(cancel) } }
     )
 }
