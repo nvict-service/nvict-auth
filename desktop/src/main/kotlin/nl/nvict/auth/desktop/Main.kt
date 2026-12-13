@@ -1,5 +1,6 @@
 package nl.nvict.auth.desktop
 
+import nl.nvict.auth.core.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
@@ -195,7 +196,7 @@ fun main(args: Array<String>) {
                             window.toFront()
                             delay(300)
                             scanning[0] = false
-                            if (text == null) model.message("Geen QR-code gevonden op het scherm. Zet de QR-code goed in beeld en probeer het opnieuw.")
+                            if (text == null) model.message(tr("Geen QR-code gevonden op het scherm. Zet de QR-code goed in beeld en probeer het opnieuw.", "No QR code found on the screen. Put the QR code clearly in view and try again."))
                             else model.scanned(text)
                         }
                     }

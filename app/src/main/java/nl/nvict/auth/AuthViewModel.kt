@@ -1,5 +1,6 @@
 package nl.nvict.auth
 
+import nl.nvict.auth.core.tr
 import android.app.Application
 import android.content.Context
 import android.net.Uri
@@ -145,7 +146,7 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
                 try {
                     if (file.exists()) VaultFile.fromJson(file.readText()) else null
                 } catch (e: Exception) {
-                    _state.update { it.copy(error = e.message ?: "Het kluisbestand is onleesbaar.") }
+                    _state.update { it.copy(error = e.message ?: tr("Het kluisbestand is onleesbaar.", "The vault file cannot be read.")) }
                     null
                 }
             }
@@ -199,7 +200,7 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
                 writeToDisk(next)
                 vaultFile = next
             } catch (e: Exception) {
-                _state.update { it.copy(message = "Opslaan mislukt: ${e.message}") }
+                _state.update { it.copy(message = tr("Opslaan mislukt: ${e.message}", "Saving failed: ${e.message}")) }
             }
         }
     }
@@ -217,7 +218,7 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
                 key = newKey
                 _state.update { it.copy(stage = Stage.OPEN, vault = Vault(), busy = false, bioEnabled = false) }
             } catch (e: Exception) {
-                _state.update { it.copy(busy = false, error = "Kluis aanmaken mislukt: ${e.message}") }
+                _state.update { it.copy(busy = false, error = tr("Kluis aanmaken mislukt: ${e.message}", "Creating the vault failed: ${e.message}")) }
             }
         }
     }
@@ -236,7 +237,7 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: WrongCodeException) {
                 wrongCode()
             } catch (e: Exception) {
-                _state.update { it.copy(busy = false, error = e.message ?: "Openen mislukt.") }
+                _state.update { it.copy(busy = false, error = e.message ?: tr("Openen mislukt.", "Opening failed.")) }
             }
         }
     }
@@ -256,9 +257,9 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
                 busy = false,
                 failedCodes = failed,
                 error = when {
-                    left == 1 -> "De code klopt niet. Nog 1 poging, daarna wordt de kluis op dit toestel gewist."
-                    left in 2..5 -> "De code klopt niet. Nog $left pogingen, daarna wordt de kluis op dit toestel gewist."
-                    else -> "De code klopt niet."
+                    left == 1 -> tr("De code klopt niet. Nog 1 poging, daarna wordt de kluis op dit toestel gewist.", "The code is not correct. 1 attempt left, then the vault on this device is wiped.")
+                    left in 2..5 -> tr("De code klopt niet. Nog $left pogingen, daarna wordt de kluis op dit toestel gewist.", "The code is not correct. $left attempts left, then the vault on this device is wiped.")
+                    else -> tr("De code klopt niet.", "The code is not correct.")
                 }
             )
         }
@@ -285,7 +286,7 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
         _state.update {
             UiState(
                 stage = Stage.SETUP,
-                error = "De kluis op dit toestel is gewist na te veel foute codes.",
+                error = tr("De kluis op dit toestel is gewist na te veel foute codes.", "The vault on this device was wiped after too many wrong codes."),
                 lockDelay = it.lockDelay, clipSeconds = it.clipSeconds, sortCustom = it.sortCustom
             )
         }
@@ -330,10 +331,10 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
         return try {
             BioKey.decryptCipher(iv)
         } catch (e: KeyPermanentlyInvalidatedException) {
-            dropBio("De vingerafdrukken op dit toestel zijn gewijzigd. Open met je code en zet de vingerafdruk opnieuw aan.")
+            dropBio(tr("De vingerafdrukken op dit toestel zijn gewijzigd. Open met je code en zet de vingerafdruk opnieuw aan.", "The fingerprints on this device have changed. Open with your code and turn the fingerprint on again."))
             null
         } catch (e: Exception) {
-            dropBio("De vingerafdruk is niet meer te gebruiken. Open met je code en zet hem opnieuw aan.")
+            dropBio(tr("De vingerafdruk is niet meer te gebruiken. Open met je code en zet hem opnieuw aan.", "The fingerprint can no longer be used. Open with your code and turn it on again."))
             null
         }
     }
@@ -353,7 +354,7 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
         } catch (e: VaultException) {
             _state.update { it.copy(error = e.message) }
         } catch (e: Exception) {
-            dropBio("Openen met de vingerafdruk is mislukt. Open met je code en zet hem opnieuw aan.")
+            dropBio(tr("Openen met de vingerafdruk is mislukt. Open met je code en zet hem opnieuw aan.", "Opening with the fingerprint failed. Open with your code and turn it on again."))
         }
     }
 
@@ -364,7 +365,7 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
             BioKey.encryptCipher()
         } catch (e: Exception) {
             BioKey.delete()
-            _state.update { it.copy(message = "Vingerafdruk aanzetten lukt niet. Staat er een vingerafdruk ingesteld op dit toestel?") }
+            _state.update { it.copy(message = tr("Vingerafdruk aanzetten lukt niet. Staat er een vingerafdruk ingesteld op dit toestel?", "Turning on the fingerprint does not work. Is a fingerprint set up on this device?")) }
             null
         }
 
@@ -374,17 +375,17 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
             val wrapped = cipher.doFinal(k)
             val iv = cipher.iv
             updateFile { it.withBio(iv, wrapped) }
-            _state.update { it.copy(bioEnabled = true, message = "Vingerafdruk staat aan") }
+            _state.update { it.copy(bioEnabled = true, message = tr("Vingerafdruk staat aan", "Fingerprint is on")) }
         } catch (e: Exception) {
             BioKey.delete()
-            _state.update { it.copy(message = "Vingerafdruk aanzetten is mislukt.") }
+            _state.update { it.copy(message = tr("Vingerafdruk aanzetten is mislukt.", "Turning on the fingerprint failed.")) }
         }
     }
 
     fun disableBio() {
         BioKey.delete()
         updateFile { it.withoutBio() }
-        _state.update { it.copy(bioEnabled = false, message = "Vingerafdruk staat uit") }
+        _state.update { it.copy(bioEnabled = false, message = tr("Vingerafdruk staat uit", "Fingerprint is off")) }
     }
 
     fun lock() {
@@ -429,11 +430,11 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
                     writeToDisk(next)
                     vaultFile = next
                 }
-                _state.update { it.copy(busy = false, message = "De code is gewijzigd") }
+                _state.update { it.copy(busy = false, message = tr("De code is gewijzigd", "The code has been changed")) }
             } catch (e: WrongCodeException) {
-                _state.update { it.copy(busy = false, message = "De huidige code klopt niet") }
+                _state.update { it.copy(busy = false, message = tr("De huidige code klopt niet", "The current code is not correct")) }
             } catch (e: Exception) {
-                _state.update { it.copy(busy = false, message = "Code wijzigen mislukt: ${e.message}") }
+                _state.update { it.copy(busy = false, message = tr("Code wijzigen mislukt: ${e.message}", "Changing the code failed: ${e.message}")) }
             }
         }
     }
@@ -467,7 +468,7 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
     fun trash(ids: Set<String>) {
         if (ids.isEmpty()) return
         change { v, t -> v.trash(ids, t) }
-        message(if (ids.size == 1) "Naar de prullenbak ($TRASH_DAYS dagen terug te halen)" else "${ids.size} codes naar de prullenbak")
+        message(if (ids.size == 1) tr("Naar de prullenbak ($TRASH_DAYS dagen terug te halen)", "Moved to the trash (can be restored for $TRASH_DAYS days)") else tr("${ids.size} codes naar de prullenbak", "${ids.size} codes moved to the trash"))
     }
 
     fun restore(ids: Set<String>) = change { v, t -> v.restore(ids, t) }
@@ -503,7 +504,7 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
     fun scanImage(source: Uri) {
         viewModelScope.launch {
             val text = withContext(Dispatchers.Default) { Qr.decode(getApplication<Application>(), source) }
-            if (text == null) message("Geen QR-code gevonden in deze afbeelding") else scanned(text)
+            if (text == null) message(tr("Geen QR-code gevonden in deze afbeelding", "No QR code found in this image")) else scanned(text)
         }
     }
 
@@ -517,11 +518,11 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
     fun scanned(text: String) {
         val found = OtpAuth.parseAll(text)
         when {
-            found.isEmpty() -> message("Dit is geen QR-code voor tweestapsverificatie")
+            found.isEmpty() -> message(tr("Dit is geen QR-code voor tweestapsverificatie", "This is not a QR code for two-step verification"))
             found.size > 1 -> addAll(found)
             _state.value.vault.visible.any {
                 it.sameCode(found.first()) && it.issuer.equals(found.first().issuer, true) && it.account.equals(found.first().account, true)
-            } -> message("Deze code staat er al in")
+            } -> message(tr("Deze code staat er al in", "This code is already in the vault"))
             else -> setDraft(found.first())
         }
     }
@@ -536,10 +537,10 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
         val skipped = entries.size - added
         message(
             when {
-                added == 0 -> "Deze codes staan er al in"
-                skipped > 0 -> "$added codes toegevoegd, $skipped stonden er al in"
-                added == 1 -> "1 code toegevoegd"
-                else -> "$added codes toegevoegd"
+                added == 0 -> tr("Deze codes staan er al in", "These codes are already in the vault")
+                skipped > 0 -> tr("$added codes toegevoegd, $skipped stonden er al in", "$added codes added, $skipped were already in the vault")
+                added == 1 -> tr("1 code toegevoegd", "1 code added")
+                else -> tr("$added codes toegevoegd", "$added codes added")
             }
         )
     }
@@ -555,14 +556,14 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
                 val text = withContext(Dispatchers.Default) { Backup.export(vault, password.toCharArray()) }
                 withContext(Dispatchers.IO) {
                     val out = getApplication<Application>().contentResolver.openOutputStream(target, "wt")
-                        ?: throw IllegalStateException("bestand niet te openen")
+                        ?: throw IllegalStateException(tr("bestand niet te openen", "the file cannot be opened"))
                     out.use { it.write(text.toByteArray(Charsets.UTF_8)) }
                 }
                 val ids = vault.visible.map { it.id }.toSet()
                 prefs.edit().putStringSet(PREF_BACKED_UP, ids).apply()
-                _state.update { it.copy(busy = false, backedUp = ids, message = "Back-up opgeslagen (${ids.size} codes)") }
+                _state.update { it.copy(busy = false, backedUp = ids, message = tr("Back-up opgeslagen (${ids.size} codes)", "Backup saved (${ids.size} codes)")) }
             } catch (e: Exception) {
-                _state.update { it.copy(busy = false, message = "Back-up maken mislukt: ${e.message}") }
+                _state.update { it.copy(busy = false, message = tr("Back-up maken mislukt: ${e.message}", "Making the backup failed: ${e.message}")) }
             }
         }
     }
@@ -573,19 +574,19 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 val text = withContext(Dispatchers.IO) {
                     val input = getApplication<Application>().contentResolver.openInputStream(source)
-                        ?: throw IllegalStateException("bestand niet te openen")
+                        ?: throw IllegalStateException(tr("bestand niet te openen", "the file cannot be opened"))
                     val bytes = input.use { it.readBytes() }
-                    if (bytes.size > MAX_IMPORT_BYTES) throw IllegalStateException("het bestand is te groot")
+                    if (bytes.size > MAX_IMPORT_BYTES) throw IllegalStateException(tr("het bestand is te groot", "the file is too large"))
                     String(bytes, Charsets.UTF_8)
                 }
                 if (Backup.isBackup(text)) {
                     _state.update { it.copy(backupToRestore = text) }
                 } else {
                     val found = OtpAuth.parseAll(text)
-                    if (found.isEmpty()) message("Geen codes gevonden in dit bestand") else addAll(found)
+                    if (found.isEmpty()) message(tr("Geen codes gevonden in dit bestand", "No codes found in this file")) else addAll(found)
                 }
             } catch (e: Exception) {
-                message("Importeren mislukt: ${e.message}")
+                message(tr("Importeren mislukt: ${e.message}", "Importing failed: ${e.message}"))
             }
         }
     }
@@ -607,13 +608,13 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
                     it.copy(
                         busy = false,
                         backupToRestore = null,
-                        message = "Back-up teruggezet: ${restored.visible.size} codes in de back-up, ${after - before} nieuw"
+                        message = tr("Back-up teruggezet: ${restored.visible.size} codes in de back-up, ${after - before} nieuw", "Backup restored: ${restored.visible.size} codes in the backup, ${after - before} new")
                     )
                 }
             } catch (e: WrongCodeException) {
-                _state.update { it.copy(busy = false, message = "Het wachtwoord van de back-up klopt niet") }
+                _state.update { it.copy(busy = false, message = tr("Het wachtwoord van de back-up klopt niet", "The password of the backup is not correct")) }
             } catch (e: Exception) {
-                _state.update { it.copy(busy = false, backupToRestore = null, message = e.message ?: "Terugzetten mislukt") }
+                _state.update { it.copy(busy = false, backupToRestore = null, message = e.message ?: tr("Terugzetten mislukt", "Restoring failed")) }
             }
         }
     }
@@ -622,9 +623,9 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun lastBackupText(): String {
         val at = prefs.getLong(PREF_BACKUP_AT, 0L)
-        if (at == 0L) return "Nog geen automatische back-up gemaakt"
+        if (at == 0L) return tr("Nog geen automatische back-up gemaakt", "No automatic backup made yet")
         val time = java.time.Instant.ofEpochMilli(at).atZone(java.time.ZoneId.systemDefault())
-        return "Laatste back-up: " + time.format(DateTimeFormatter.ofPattern("d-M-yyyy HH:mm"))
+        return tr("Laatste back-up: ", "Last backup: ") + time.format(DateTimeFormatter.ofPattern("d-M-yyyy HH:mm"))
     }
 
     /** Kort na een wijziging een back-up, zodat een paar wijzigingen achter elkaar één bestand geven. */
@@ -647,7 +648,7 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
         val settings = AutoBackup.Settings(folder, password)
         autoBackup = settings
         updateFile { it.withAutoBackup(k, settings) }
-        _state.update { it.copy(autoBackup = BackupUi(enabled = true, folder = BackupFolder.label(folder), status = "Bezig met de eerste back-up…")) }
+        _state.update { it.copy(autoBackup = BackupUi(enabled = true, folder = BackupFolder.label(folder), status = tr("Bezig met de eerste back-up…", "Making the first backup…"))) }
         viewModelScope.launch { runBackup(force = true) }
     }
 
@@ -666,7 +667,7 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
                 )
             }
         }
-        _state.update { it.copy(autoBackup = BackupUi(), message = "Automatische back-up staat uit; de bestanden blijven staan") }
+        _state.update { it.copy(autoBackup = BackupUi(), message = tr("Automatische back-up staat uit; de bestanden blijven staan", "Automatic backup is off; the files stay where they are")) }
     }
 
     fun autoBackupNow() {
@@ -683,7 +684,7 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
         // Een lege kluis (bijvoorbeeld vlak voor het eerste synchroniseren) overschrijft geen back-up
         if (vault.entries.isEmpty()) {
             if (force && autoBackup === settings) {
-                _state.update { it.copy(autoBackup = it.autoBackup.copy(status = "Er staan nog geen codes in de kluis", problem = false)) }
+                _state.update { it.copy(autoBackup = it.autoBackup.copy(status = tr("Er staan nog geen codes in de kluis", "There are no codes in the vault yet"), problem = false)) }
             }
             return
         }
@@ -703,7 +704,7 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
                     it.copy(
                         backedUp = ids,
                         autoBackup = it.autoBackup.copy(busy = false, status = lastBackupText(), problem = false),
-                        message = if (force) "Back-up gemaakt (${ids.size} codes)" else it.message
+                        message = if (force) tr("Back-up gemaakt (${ids.size} codes)", "Backup made (${ids.size} codes)") else it.message
                     )
                 }
             }
@@ -713,7 +714,7 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
                     it.copy(
                         autoBackup = it.autoBackup.copy(
                             busy = false, problem = true,
-                            status = "Automatische back-up mislukt: ${e.message ?: "de map is niet bereikbaar"}. Kies de map opnieuw als hij verplaatst of verwijderd is."
+                            status = tr("Automatische back-up mislukt: ${e.message ?: "de map is niet bereikbaar"}. Kies de map opnieuw als hij verplaatst of verwijderd is.", "Automatic backup failed: ${e.message ?: "the folder cannot be reached"}. Choose the folder again if it was moved or deleted.")
                         )
                     )
                 }
@@ -747,15 +748,15 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
         val first = code.isBlank()
         when {
             url.isEmpty() -> {
-                _state.update { it.copy(sync = it.sync.copy(status = "Vul het adres van de server in.", problem = true)) }
+                _state.update { it.copy(sync = it.sync.copy(status = tr("Vul het adres van de server in.", "Enter the address of the server."), problem = true)) }
                 return
             }
             !first && !SyncKeys.isValid(code) -> {
-                _state.update { it.copy(sync = it.sync.copy(status = "De koppelcode is 20 tekens (letters en cijfers 2–7).", problem = true)) }
+                _state.update { it.copy(sync = it.sync.copy(status = tr("De koppelcode is 20 tekens (letters en cijfers 2–7).", "The pairing code is 20 characters (letters and digits 2–7)."), problem = true)) }
                 return
             }
         }
-        _state.update { it.copy(sync = it.sync.copy(busy = true, status = "Bezig met koppelen…", problem = false)) }
+        _state.update { it.copy(sync = it.sync.copy(busy = true, status = tr("Bezig met koppelen…", "Pairing…"), problem = false)) }
         viewModelScope.launch {
             try {
                 val useCode = if (first) SyncKeys.newCode() else SyncKeys.format(code)
@@ -771,13 +772,13 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
                 folderClient = null
                 updateFile { it.withSyncSettings(k, settings).withFolderSync(k, null) }
                 _state.update {
-                    it.copy(sync = SyncUi(configured = true, url = url, code = settings.code, status = "Gekoppeld"))
+                    it.copy(sync = SyncUi(configured = true, url = url, code = settings.code, status = tr("Gekoppeld", "Paired")))
                 }
                 startSyncTimer()
             } catch (e: SyncException) {
-                _state.update { it.copy(sync = it.sync.copy(busy = false, status = e.message ?: "Koppelen mislukt.", problem = true)) }
+                _state.update { it.copy(sync = it.sync.copy(busy = false, status = e.message ?: tr("Koppelen mislukt.", "Pairing failed."), problem = true)) }
             } catch (e: Exception) {
-                _state.update { it.copy(sync = it.sync.copy(busy = false, status = "Koppelen mislukt: ${e.message}", problem = true)) }
+                _state.update { it.copy(sync = it.sync.copy(busy = false, status = tr("Koppelen mislukt: ${e.message}", "Pairing failed: ${e.message}"), problem = true)) }
             }
         }
     }
@@ -790,10 +791,10 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
         val k = key ?: return
         if (_state.value.sync.busy) return
         if (password.length < FolderSync.MIN_PASSWORD) {
-            _state.update { it.copy(sync = it.sync.copy(status = "Het wachtwoord is minstens ${FolderSync.MIN_PASSWORD} tekens.", problem = true)) }
+            _state.update { it.copy(sync = it.sync.copy(status = tr("Het wachtwoord is minstens ${FolderSync.MIN_PASSWORD} tekens.", "The password is at least ${FolderSync.MIN_PASSWORD} characters."), problem = true)) }
             return
         }
-        _state.update { it.copy(sync = it.sync.copy(busy = true, status = "Bezig met instellen…", problem = false)) }
+        _state.update { it.copy(sync = it.sync.copy(busy = true, status = tr("Bezig met instellen…", "Setting up…"), problem = false)) }
         viewModelScope.launch {
             try {
                 val settings = FolderSync.Settings(folder, password)
@@ -807,14 +808,14 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
                 folderClient = client
                 updateFile { it.withSyncSettings(k, null).withFolderSync(k, settings) }
                 takeRemote(k, result.vault)
-                _state.update { it.copy(sync = SyncUi(configured = true, folder = BackupFolder.label(folder), status = "Ingesteld")) }
+                _state.update { it.copy(sync = SyncUi(configured = true, folder = BackupFolder.label(folder), status = tr("Ingesteld", "Set up"))) }
                 startSyncTimer()
             } catch (e: WrongCodeException) {
                 _state.update {
-                    it.copy(sync = it.sync.copy(busy = false, problem = true, status = "In deze map staat al een bestand van NVict Auth met een ander wachtwoord. Gebruik het wachtwoord van je andere toestel."))
+                    it.copy(sync = it.sync.copy(busy = false, problem = true, status = tr("In deze map staat al een bestand van NVict Auth met een ander wachtwoord. Gebruik het wachtwoord van je andere toestel.", "This folder already holds a file of NVict Auth with a different password. Use the password of your other device.")))
                 }
             } catch (e: Exception) {
-                _state.update { it.copy(sync = it.sync.copy(busy = false, problem = true, status = "Instellen mislukt: ${e.message ?: "de map is niet bereikbaar"}")) }
+                _state.update { it.copy(sync = it.sync.copy(busy = false, problem = true, status = tr("Instellen mislukt: ${e.message ?: "de map is niet bereikbaar"}", "Setting up failed: ${e.message ?: "the folder cannot be reached"}"))) }
             }
         }
     }
@@ -827,7 +828,7 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
         syncTimer?.cancel()
         syncSoon?.cancel()
         updateFile { it.withSyncSettings(k, null).withFolderSync(k, null) }
-        _state.update { it.copy(sync = SyncUi(), message = "Synchronisatie staat uit op dit toestel") }
+        _state.update { it.copy(sync = SyncUi(), message = tr("Synchronisatie staat uit op dit toestel", "Sync is off on this device")) }
     }
 
     fun syncNow() {
@@ -869,7 +870,7 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
                     val result = SyncClient(HttpTransport(nas.url), SyncKeys.fromCode(nas.code)).sync(local)
                     Pair(result.vault, result.clockOffsetMs)
                 } else {
-                    val result = (client ?: throw IllegalStateException("de map is niet ingesteld")).sync(local)
+                    val result = (client ?: throw IllegalStateException(tr("de map is niet ingesteld", "the folder is not set up"))).sync(local)
                     Pair(result.vault, null)
                 }
             }
@@ -881,8 +882,8 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
                 _state.update {
                     it.copy(
                         clockOffset = if (kotlin.math.abs(offset) >= CLOCK_WARN_SECONDS) offset else 0,
-                        sync = it.sync.copy(busy = false, status = "Gesynchroniseerd om $time", problem = false),
-                        message = if (manual) "Gesynchroniseerd" else it.message
+                        sync = it.sync.copy(busy = false, status = tr("Gesynchroniseerd om $time", "Synced at $time"), problem = false),
+                        message = if (manual) tr("Gesynchroniseerd", "Synced") else it.message
                     )
                 }
             }
@@ -893,21 +894,21 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
                     it.copy(
                         sync = it.sync.copy(
                             busy = false,
-                            status = if (away) "De server is nu niet bereikbaar (alleen thuis of via VPN)" else (e.message ?: "Synchroniseren mislukt"),
+                            status = if (away) tr("De server is nu niet bereikbaar (alleen thuis of via VPN)", "The server cannot be reached right now (only at home or through VPN)") else (e.message ?: tr("Synchroniseren mislukt", "Syncing failed")),
                             problem = !away
                         ),
-                        message = if (manual) (e.message ?: "Synchroniseren mislukt") else it.message
+                        message = if (manual) (e.message ?: tr("Synchroniseren mislukt", "Syncing failed")) else it.message
                     )
                 }
             }
         } catch (e: WrongCodeException) {
             if (key === k) {
-                val text = "Het wachtwoord hoort niet bij het bestand in de map. Zet het synchroniseren uit en stel het opnieuw in."
+                val text = tr("Het wachtwoord hoort niet bij het bestand in de map. Zet het synchroniseren uit en stel het opnieuw in.", "The password does not belong to the file in the folder. Turn sync off and set it up again.")
                 _state.update { it.copy(sync = it.sync.copy(busy = false, status = text, problem = true), message = if (manual) text else it.message) }
             }
         } catch (e: Exception) {
             if (key === k) {
-                val text = if (folder != null) "De map is nu niet bereikbaar: ${e.message}" else "Synchroniseren mislukt: ${e.message}"
+                val text = if (folder != null) tr("De map is nu niet bereikbaar: ${e.message}", "The folder cannot be reached right now: ${e.message}") else tr("Synchroniseren mislukt: ${e.message}", "Syncing failed: ${e.message}")
                 _state.update { it.copy(sync = it.sync.copy(busy = false, status = text, problem = true), message = if (manual) text else it.message) }
             }
         } finally {

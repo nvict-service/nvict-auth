@@ -1,5 +1,6 @@
 package nl.nvict.auth.desktop
 
+import nl.nvict.auth.core.tr
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -164,7 +165,7 @@ class AuthModel(dir: File) {
                 try {
                     if (file.exists()) VaultFile.fromJson(file.readText()) else null
                 } catch (e: Exception) {
-                    _state.update { it.copy(error = e.message ?: "Het kluisbestand is onleesbaar.") }
+                    _state.update { it.copy(error = e.message ?: tr("Het kluisbestand is onleesbaar.", "The vault file cannot be read.")) }
                     null
                 }
             }
@@ -227,7 +228,7 @@ class AuthModel(dir: File) {
                 writeToDisk(next)
                 vaultFile = next
             } catch (e: Exception) {
-                _state.update { it.copy(message = "Opslaan mislukt: ${e.message}") }
+                _state.update { it.copy(message = tr("Opslaan mislukt: ${e.message}", "Saving failed: ${e.message}")) }
             }
         }
     }
@@ -248,7 +249,7 @@ class AuthModel(dir: File) {
                 _state.update { it.copy(stage = Stage.OPEN, vault = Vault(), busy = false, helloEnabled = false) }
                 if (withHello) enableHello()
             } catch (e: Exception) {
-                _state.update { it.copy(busy = false, error = "Kluis aanmaken mislukt: ${e.message}") }
+                _state.update { it.copy(busy = false, error = tr("Kluis aanmaken mislukt: ${e.message}", "Creating the vault failed: ${e.message}")) }
             }
         }
     }
@@ -269,7 +270,7 @@ class AuthModel(dir: File) {
             } catch (e: WrongCodeException) {
                 wrongCode()
             } catch (e: Exception) {
-                _state.update { it.copy(busy = false, error = e.message ?: "Openen mislukt.") }
+                _state.update { it.copy(busy = false, error = e.message ?: tr("Openen mislukt.", "Opening failed.")) }
             }
         }
     }
@@ -289,9 +290,9 @@ class AuthModel(dir: File) {
                 busy = false,
                 failedCodes = failed,
                 error = when {
-                    left == 1 -> "De code klopt niet. Nog 1 poging, daarna wordt de kluis op deze pc gewist."
-                    left in 2..5 -> "De code klopt niet. Nog $left pogingen, daarna wordt de kluis op deze pc gewist."
-                    else -> "De code klopt niet."
+                    left == 1 -> tr("De code klopt niet. Nog 1 poging, daarna wordt de kluis op deze pc gewist.", "The code is not correct. 1 attempt left, then the vault on this PC is wiped.")
+                    left in 2..5 -> tr("De code klopt niet. Nog $left pogingen, daarna wordt de kluis op deze pc gewist.", "The code is not correct. $left attempts left, then the vault on this PC is wiped.")
+                    else -> tr("De code klopt niet.", "The code is not correct.")
                 }
             )
         }
@@ -320,7 +321,7 @@ class AuthModel(dir: File) {
         _state.update {
             UiState(
                 stage = Stage.SETUP,
-                error = "De kluis op deze pc is gewist na te veel foute codes.",
+                error = tr("De kluis op deze pc is gewist na te veel foute codes.", "The vault on this PC was wiped after too many wrong codes."),
                 helloAvailable = it.helloAvailable, lockMinutes = it.lockMinutes, lockOnMinimize = it.lockOnMinimize,
                 hideFromCapture = it.hideFromCapture, clipSeconds = it.clipSeconds, sortCustom = it.sortCustom, look = it.look,
                 checkUpdates = it.checkUpdates, update = it.update
@@ -377,13 +378,13 @@ class AuthModel(dir: File) {
                 if (e.gone) {
                     updateFile { it.withoutBio() }
                     _state.update {
-                        it.copy(busy = false, helloEnabled = false, error = "${e.message} Open met je code en zet Windows Hello opnieuw aan.")
+                        it.copy(busy = false, helloEnabled = false, error = tr("${e.message} Open met je code en zet Windows Hello opnieuw aan.", "${e.message} Open with your code and turn Windows Hello on again."))
                     }
                 } else {
                     _state.update { it.copy(busy = false, error = if (e.cancelled) null else e.message) }
                 }
             } catch (e: Exception) {
-                _state.update { it.copy(busy = false, error = e.message ?: "Openen met Windows Hello is mislukt.") }
+                _state.update { it.copy(busy = false, error = e.message ?: tr("Openen met Windows Hello is mislukt.", "Opening with Windows Hello failed.")) }
             }
         }
     }
@@ -397,18 +398,18 @@ class AuthModel(dir: File) {
                 val (challenge, wrapped) = withContext(Dispatchers.IO) { Hello.wrap(k) }
                 if (key !== k) return@launch
                 updateFile { it.withBio(challenge, wrapped) }
-                _state.update { it.copy(busy = false, helloEnabled = true, message = "Windows Hello staat aan") }
+                _state.update { it.copy(busy = false, helloEnabled = true, message = tr("Windows Hello staat aan", "Windows Hello is on")) }
             } catch (e: Hello.HelloException) {
-                _state.update { it.copy(busy = false, message = if (e.cancelled) "Windows Hello is niet aangezet" else e.message) }
+                _state.update { it.copy(busy = false, message = if (e.cancelled) tr("Windows Hello is niet aangezet", "Windows Hello was not turned on") else e.message) }
             } catch (e: Throwable) {
-                _state.update { it.copy(busy = false, message = "Windows Hello aanzetten is mislukt: ${e.message}") }
+                _state.update { it.copy(busy = false, message = tr("Windows Hello aanzetten is mislukt: ${e.message}", "Turning on Windows Hello failed: ${e.message}")) }
             }
         }
     }
 
     fun disableHello() {
         updateFile { it.withoutBio() }
-        _state.update { it.copy(helloEnabled = false, message = "Windows Hello staat uit") }
+        _state.update { it.copy(helloEnabled = false, message = tr("Windows Hello staat uit", "Windows Hello is off")) }
     }
 
     fun lock() {
@@ -455,11 +456,11 @@ class AuthModel(dir: File) {
                     vaultFile = next
                 }
                 prefs.put(PREF_CODE_CHECKED, true)
-                _state.update { it.copy(busy = false, weakCode = false, message = "De code is gewijzigd") }
+                _state.update { it.copy(busy = false, weakCode = false, message = tr("De code is gewijzigd", "The code has been changed")) }
             } catch (e: WrongCodeException) {
-                _state.update { it.copy(busy = false, message = "De huidige code klopt niet") }
+                _state.update { it.copy(busy = false, message = tr("De huidige code klopt niet", "The current code is not correct")) }
             } catch (e: Exception) {
-                _state.update { it.copy(busy = false, message = "Code wijzigen mislukt: ${e.message}") }
+                _state.update { it.copy(busy = false, message = tr("Code wijzigen mislukt: ${e.message}", "Changing the code failed: ${e.message}")) }
             }
         }
     }
@@ -493,7 +494,7 @@ class AuthModel(dir: File) {
     fun trash(ids: Set<String>) {
         if (ids.isEmpty()) return
         change { v, t -> v.trash(ids, t) }
-        message(if (ids.size == 1) "Naar de prullenbak ($TRASH_DAYS dagen terug te halen)" else "${ids.size} codes naar de prullenbak")
+        message(if (ids.size == 1) tr("Naar de prullenbak ($TRASH_DAYS dagen terug te halen)", "Moved to the trash (can be restored for $TRASH_DAYS days)") else tr("${ids.size} codes naar de prullenbak", "${ids.size} codes moved to the trash"))
     }
 
     fun restore(ids: Set<String>) = change { v, t -> v.restore(ids, t) }
@@ -539,17 +540,17 @@ class AuthModel(dir: File) {
         }
     }
 
-    fun scanImage(image: BufferedImage) = scanImage({ Qr.decode(image) }, "Geen QR-code gevonden in deze afbeelding")
+    fun scanImage(image: BufferedImage) = scanImage({ Qr.decode(image) }, tr("Geen QR-code gevonden in deze afbeelding", "No QR code found in this image"))
 
     /** Inhoud van een QR-code of een geplakte link: één code gaat eerst naar het invoervenster, meerdere komen er meteen bij. */
     fun scanned(text: String) {
         val found = OtpAuth.parseAll(text)
         when {
-            found.isEmpty() -> message("Dit is geen code voor tweestapsverificatie (otpauth://…)")
+            found.isEmpty() -> message(tr("Dit is geen code voor tweestapsverificatie (otpauth://…)", "This is not a code for two-step verification (otpauth://…)"))
             found.size > 1 -> addAll(found)
             _state.value.vault.visible.any {
                 it.sameCode(found.first()) && it.issuer.equals(found.first().issuer, true) && it.account.equals(found.first().account, true)
-            } -> message("Deze code staat er al in")
+            } -> message(tr("Deze code staat er al in", "This code is already in the vault"))
             else -> setDraft(found.first())
         }
     }
@@ -564,10 +565,10 @@ class AuthModel(dir: File) {
         val skipped = entries.size - added
         message(
             when {
-                added == 0 -> "Deze codes staan er al in"
-                skipped > 0 -> "$added codes toegevoegd, $skipped stonden er al in"
-                added == 1 -> "1 code toegevoegd"
-                else -> "$added codes toegevoegd"
+                added == 0 -> tr("Deze codes staan er al in", "These codes are already in the vault")
+                skipped > 0 -> tr("$added codes toegevoegd, $skipped stonden er al in", "$added codes added, $skipped were already in the vault")
+                added == 1 -> tr("1 code toegevoegd", "1 code added")
+                else -> tr("$added codes toegevoegd", "$added codes added")
             }
         )
     }
@@ -584,9 +585,9 @@ class AuthModel(dir: File) {
                 withContext(Dispatchers.IO) { target.writeText(text) }
                 val ids = vault.visible.map { it.id }.toSet()
                 prefs.put(PREF_BACKED_UP, ids.joinToString(","))
-                _state.update { it.copy(busy = false, backedUp = ids, message = "Back-up opgeslagen (${ids.size} codes)") }
+                _state.update { it.copy(busy = false, backedUp = ids, message = tr("Back-up opgeslagen (${ids.size} codes)", "Backup saved (${ids.size} codes)")) }
             } catch (e: Exception) {
-                _state.update { it.copy(busy = false, message = "Back-up maken mislukt: ${e.message}") }
+                _state.update { it.copy(busy = false, message = tr("Back-up maken mislukt: ${e.message}", "Making the backup failed: ${e.message}")) }
             }
         }
     }
@@ -596,17 +597,17 @@ class AuthModel(dir: File) {
         scope.launch {
             try {
                 val text = withContext(Dispatchers.IO) {
-                    if (source.length() > MAX_IMPORT_BYTES) throw IllegalStateException("het bestand is te groot")
+                    if (source.length() > MAX_IMPORT_BYTES) throw IllegalStateException(tr("het bestand is te groot", "the file is too large"))
                     source.readText()
                 }
                 if (Backup.isBackup(text)) {
                     _state.update { it.copy(backupToRestore = text) }
                 } else {
                     val found = OtpAuth.parseAll(text)
-                    if (found.isEmpty()) message("Geen codes gevonden in dit bestand") else addAll(found)
+                    if (found.isEmpty()) message(tr("Geen codes gevonden in dit bestand", "No codes found in this file")) else addAll(found)
                 }
             } catch (e: Exception) {
-                message("Importeren mislukt: ${e.message}")
+                message(tr("Importeren mislukt: ${e.message}", "Importing failed: ${e.message}"))
             }
         }
     }
@@ -628,13 +629,13 @@ class AuthModel(dir: File) {
                     it.copy(
                         busy = false,
                         backupToRestore = null,
-                        message = "Back-up teruggezet: ${restored.visible.size} codes in de back-up, ${after - before} nieuw"
+                        message = tr("Back-up teruggezet: ${restored.visible.size} codes in de back-up, ${after - before} nieuw", "Backup restored: ${restored.visible.size} codes in the backup, ${after - before} new")
                     )
                 }
             } catch (e: WrongCodeException) {
-                _state.update { it.copy(busy = false, message = "Het wachtwoord van de back-up klopt niet") }
+                _state.update { it.copy(busy = false, message = tr("Het wachtwoord van de back-up klopt niet", "The password of the backup is not correct")) }
             } catch (e: Exception) {
-                _state.update { it.copy(busy = false, backupToRestore = null, message = e.message ?: "Terugzetten mislukt") }
+                _state.update { it.copy(busy = false, backupToRestore = null, message = e.message ?: tr("Terugzetten mislukt", "Restoring failed")) }
             }
         }
     }
@@ -643,9 +644,9 @@ class AuthModel(dir: File) {
 
     private fun lastBackupText(): String {
         val at = prefs.string(PREF_BACKUP_AT)?.toLongOrNull() ?: 0L
-        if (at == 0L) return "Nog geen automatische back-up gemaakt"
+        if (at == 0L) return tr("Nog geen automatische back-up gemaakt", "No automatic backup made yet")
         val time = java.time.Instant.ofEpochMilli(at).atZone(java.time.ZoneId.systemDefault())
-        return "Laatste back-up: " + time.format(DateTimeFormatter.ofPattern("d-M-yyyy HH:mm"))
+        return tr("Laatste back-up: ", "Last backup: ") + time.format(DateTimeFormatter.ofPattern("d-M-yyyy HH:mm"))
     }
 
     /** Kort na een wijziging een back-up, zodat een paar wijzigingen achter elkaar één bestand geven. */
@@ -668,7 +669,7 @@ class AuthModel(dir: File) {
         val settings = AutoBackup.Settings(folder.absolutePath, password)
         autoBackup = settings
         updateFile { it.withAutoBackup(k, settings) }
-        _state.update { it.copy(autoBackup = BackupUi(enabled = true, folder = settings.folder, status = "Bezig met de eerste back-up…")) }
+        _state.update { it.copy(autoBackup = BackupUi(enabled = true, folder = settings.folder, status = tr("Bezig met de eerste back-up…", "Making the first backup…"))) }
         scope.launch { runBackup(force = true) }
     }
 
@@ -679,7 +680,7 @@ class AuthModel(dir: File) {
         updateFile { it.withAutoBackup(k, null) }
         prefs.put(PREF_BACKUP_SIG, null)
         prefs.put(PREF_BACKUP_AT, null)
-        _state.update { it.copy(autoBackup = BackupUi(), message = "Automatische back-up staat uit; de bestanden blijven staan") }
+        _state.update { it.copy(autoBackup = BackupUi(), message = tr("Automatische back-up staat uit; de bestanden blijven staan", "Automatic backup is off; the files stay where they are")) }
     }
 
     fun autoBackupNow() {
@@ -696,7 +697,7 @@ class AuthModel(dir: File) {
         // Een lege kluis (bijvoorbeeld vlak voor het eerste synchroniseren) overschrijft geen back-up
         if (vault.entries.isEmpty()) {
             if (force && autoBackup === settings) {
-                _state.update { it.copy(autoBackup = it.autoBackup.copy(status = "Er staan nog geen codes in de kluis", problem = false)) }
+                _state.update { it.copy(autoBackup = it.autoBackup.copy(status = tr("Er staan nog geen codes in de kluis", "There are no codes in the vault yet"), problem = false)) }
             }
             return
         }
@@ -708,7 +709,7 @@ class AuthModel(dir: File) {
             val text = withContext(Dispatchers.Default) { Backup.export(vault, settings.password.toCharArray()) }
             withContext(Dispatchers.IO) {
                 val folder = File(settings.folder)
-                if (!folder.isDirectory && !folder.mkdirs()) throw IllegalStateException("de map ${settings.folder} is niet bereikbaar")
+                if (!folder.isDirectory && !folder.mkdirs()) throw IllegalStateException(tr("de map ${settings.folder} is niet bereikbaar", "the folder ${settings.folder} cannot be reached"))
                 // Eerst naast het doel schrijven en dan wisselen, zodat er nooit een half bestand staat
                 val target = File(folder, AutoBackup.fileName(java.time.LocalDate.now()))
                 val tmp = File(folder, target.name + ".tmp")
@@ -726,7 +727,7 @@ class AuthModel(dir: File) {
                     it.copy(
                         backedUp = ids,
                         autoBackup = it.autoBackup.copy(busy = false, status = lastBackupText(), problem = false),
-                        message = if (force) "Back-up gemaakt (${ids.size} codes)" else it.message
+                        message = if (force) tr("Back-up gemaakt (${ids.size} codes)", "Backup made (${ids.size} codes)") else it.message
                     )
                 }
             }
@@ -736,7 +737,7 @@ class AuthModel(dir: File) {
                     it.copy(
                         autoBackup = it.autoBackup.copy(
                             busy = false, problem = true,
-                            status = "Automatische back-up mislukt: ${e.message ?: "de map is niet bereikbaar"}"
+                            status = tr("Automatische back-up mislukt: ${e.message ?: "de map is niet bereikbaar"}", "Automatic backup failed: ${e.message ?: "the folder cannot be reached"}")
                         )
                     )
                 }
@@ -770,15 +771,15 @@ class AuthModel(dir: File) {
         val first = code.isBlank()
         when {
             url.isEmpty() -> {
-                _state.update { it.copy(sync = it.sync.copy(status = "Vul het adres van de server in.", problem = true)) }
+                _state.update { it.copy(sync = it.sync.copy(status = tr("Vul het adres van de server in.", "Enter the address of the server."), problem = true)) }
                 return
             }
             !first && !SyncKeys.isValid(code) -> {
-                _state.update { it.copy(sync = it.sync.copy(status = "De koppelcode is 20 tekens (letters en cijfers 2–7).", problem = true)) }
+                _state.update { it.copy(sync = it.sync.copy(status = tr("De koppelcode is 20 tekens (letters en cijfers 2–7).", "The pairing code is 20 characters (letters and digits 2–7)."), problem = true)) }
                 return
             }
         }
-        _state.update { it.copy(sync = it.sync.copy(busy = true, status = "Bezig met koppelen…", problem = false)) }
+        _state.update { it.copy(sync = it.sync.copy(busy = true, status = tr("Bezig met koppelen…", "Pairing…"), problem = false)) }
         scope.launch {
             try {
                 val useCode = if (first) SyncKeys.newCode() else SyncKeys.format(code)
@@ -794,13 +795,13 @@ class AuthModel(dir: File) {
                 folderClient = null
                 updateFile { it.withSyncSettings(k, settings).withFolderSync(k, null) }
                 _state.update {
-                    it.copy(sync = SyncUi(configured = true, url = url, code = settings.code, status = "Gekoppeld"))
+                    it.copy(sync = SyncUi(configured = true, url = url, code = settings.code, status = tr("Gekoppeld", "Paired")))
                 }
                 startSyncTimer()
             } catch (e: SyncException) {
-                _state.update { it.copy(sync = it.sync.copy(busy = false, status = e.message ?: "Koppelen mislukt.", problem = true)) }
+                _state.update { it.copy(sync = it.sync.copy(busy = false, status = e.message ?: tr("Koppelen mislukt.", "Pairing failed."), problem = true)) }
             } catch (e: Exception) {
-                _state.update { it.copy(sync = it.sync.copy(busy = false, status = "Koppelen mislukt: ${e.message}", problem = true)) }
+                _state.update { it.copy(sync = it.sync.copy(busy = false, status = tr("Koppelen mislukt: ${e.message}", "Pairing failed: ${e.message}"), problem = true)) }
             }
         }
     }
@@ -813,10 +814,10 @@ class AuthModel(dir: File) {
         val k = key ?: return
         if (_state.value.sync.busy) return
         if (password.length < FolderSync.MIN_PASSWORD) {
-            _state.update { it.copy(sync = it.sync.copy(status = "Het wachtwoord is minstens ${FolderSync.MIN_PASSWORD} tekens.", problem = true)) }
+            _state.update { it.copy(sync = it.sync.copy(status = tr("Het wachtwoord is minstens ${FolderSync.MIN_PASSWORD} tekens.", "The password is at least ${FolderSync.MIN_PASSWORD} characters."), problem = true)) }
             return
         }
-        _state.update { it.copy(sync = it.sync.copy(busy = true, status = "Bezig met instellen…", problem = false)) }
+        _state.update { it.copy(sync = it.sync.copy(busy = true, status = tr("Bezig met instellen…", "Setting up…"), problem = false)) }
         scope.launch {
             try {
                 val settings = FolderSync.Settings(folder, password)
@@ -830,14 +831,14 @@ class AuthModel(dir: File) {
                 folderClient = client
                 updateFile { it.withSyncSettings(k, null).withFolderSync(k, settings) }
                 takeRemote(k, result.vault)
-                _state.update { it.copy(sync = SyncUi(configured = true, folder = folder, status = "Ingesteld")) }
+                _state.update { it.copy(sync = SyncUi(configured = true, folder = folder, status = tr("Ingesteld", "Set up"))) }
                 startSyncTimer()
             } catch (e: WrongCodeException) {
                 _state.update {
-                    it.copy(sync = it.sync.copy(busy = false, problem = true, status = "In deze map staat al een bestand van NVict Auth met een ander wachtwoord. Gebruik het wachtwoord van je andere toestel."))
+                    it.copy(sync = it.sync.copy(busy = false, problem = true, status = tr("In deze map staat al een bestand van NVict Auth met een ander wachtwoord. Gebruik het wachtwoord van je andere toestel.", "This folder already holds a file of NVict Auth with a different password. Use the password of your other device.")))
                 }
             } catch (e: Exception) {
-                _state.update { it.copy(sync = it.sync.copy(busy = false, problem = true, status = "Instellen mislukt: ${e.message ?: "de map is niet bereikbaar"}")) }
+                _state.update { it.copy(sync = it.sync.copy(busy = false, problem = true, status = tr("Instellen mislukt: ${e.message ?: "de map is niet bereikbaar"}", "Setting up failed: ${e.message ?: "the folder cannot be reached"}"))) }
             }
         }
     }
@@ -851,7 +852,7 @@ class AuthModel(dir: File) {
         syncSoon?.cancel()
         updateFile { it.withSyncSettings(k, null).withFolderSync(k, null) }
         if (_state.value.wipeAfter > 0) setWipeAfter(0)
-        _state.update { it.copy(sync = SyncUi(), message = "Synchronisatie staat uit op deze pc") }
+        _state.update { it.copy(sync = SyncUi(), message = tr("Synchronisatie staat uit op deze pc", "Sync is off on this PC")) }
     }
 
     fun syncNow() {
@@ -893,7 +894,7 @@ class AuthModel(dir: File) {
                     val result = SyncClient(HttpTransport(nas.url), SyncKeys.fromCode(nas.code)).sync(local)
                     Pair(result.vault, result.clockOffsetMs)
                 } else {
-                    val result = (client ?: throw IllegalStateException("de map is niet ingesteld")).sync(local)
+                    val result = (client ?: throw IllegalStateException(tr("de map is niet ingesteld", "the folder is not set up"))).sync(local)
                     Pair(result.vault, null)
                 }
             }
@@ -905,8 +906,8 @@ class AuthModel(dir: File) {
                 _state.update {
                     it.copy(
                         clockOffset = if (kotlin.math.abs(offset) >= CLOCK_WARN_SECONDS) offset else 0,
-                        sync = it.sync.copy(busy = false, status = "Gesynchroniseerd om $time", problem = false),
-                        message = if (manual) "Gesynchroniseerd" else it.message
+                        sync = it.sync.copy(busy = false, status = tr("Gesynchroniseerd om $time", "Synced at $time"), problem = false),
+                        message = if (manual) tr("Gesynchroniseerd", "Synced") else it.message
                     )
                 }
             }
@@ -917,21 +918,21 @@ class AuthModel(dir: File) {
                     it.copy(
                         sync = it.sync.copy(
                             busy = false,
-                            status = if (away) "De server is nu niet bereikbaar (alleen thuis of via VPN)" else (e.message ?: "Synchroniseren mislukt"),
+                            status = if (away) tr("De server is nu niet bereikbaar (alleen thuis of via VPN)", "The server cannot be reached right now (only at home or through VPN)") else (e.message ?: tr("Synchroniseren mislukt", "Syncing failed")),
                             problem = !away
                         ),
-                        message = if (manual) (e.message ?: "Synchroniseren mislukt") else it.message
+                        message = if (manual) (e.message ?: tr("Synchroniseren mislukt", "Syncing failed")) else it.message
                     )
                 }
             }
         } catch (e: WrongCodeException) {
             if (key === k) {
-                val text = "Het wachtwoord hoort niet bij het bestand in de map. Zet het synchroniseren uit en stel het opnieuw in."
+                val text = tr("Het wachtwoord hoort niet bij het bestand in de map. Zet het synchroniseren uit en stel het opnieuw in.", "The password does not belong to the file in the folder. Turn sync off and set it up again.")
                 _state.update { it.copy(sync = it.sync.copy(busy = false, status = text, problem = true), message = if (manual) text else it.message) }
             }
         } catch (e: Exception) {
             if (key === k) {
-                val text = if (folder != null) "De map is nu niet bereikbaar: ${e.message}" else "Synchroniseren mislukt: ${e.message}"
+                val text = if (folder != null) tr("De map is nu niet bereikbaar: ${e.message}", "The folder cannot be reached right now: ${e.message}") else tr("Synchroniseren mislukt: ${e.message}", "Syncing failed: ${e.message}")
                 _state.update { it.copy(sync = it.sync.copy(busy = false, status = text, problem = true), message = if (manual) text else it.message) }
             }
         } finally {
@@ -986,20 +987,20 @@ class AuthModel(dir: File) {
             val last = prefs.string(PREF_UPDATE_CHECKED)?.toLongOrNull() ?: 0L
             if (System.currentTimeMillis() - last in 0 until UPDATE_EVERY_MS) return
         }
-        _state.update { it.copy(update = it.update.copy(busy = true, status = if (manual) "Bezig met zoeken…" else it.update.status, problem = false)) }
+        _state.update { it.copy(update = it.update.copy(busy = true, status = if (manual) tr("Bezig met zoeken…", "Searching…") else it.update.status, problem = false)) }
         scope.launch {
             try {
                 val latest = withContext(Dispatchers.IO) { Updates.latest() }
                 prefs.put(PREF_UPDATE_CHECKED, System.currentTimeMillis().toString())
                 if (latest != null && nl.nvict.auth.core.VersionCheck.newer(latest.version, current)) {
                     latestVersion = latest
-                    _state.update { it.copy(update = UpdateUi(version = latest.version, status = "Versie ${latest.version} is beschikbaar")) }
+                    _state.update { it.copy(update = UpdateUi(version = latest.version, status = tr("Versie ${latest.version} is beschikbaar", "Version ${latest.version} is available"))) }
                 } else {
                     latestVersion = null
-                    _state.update { it.copy(update = UpdateUi(status = if (manual) "Je gebruikt de nieuwste versie ($current)" else "")) }
+                    _state.update { it.copy(update = UpdateUi(status = if (manual) tr("Je gebruikt de nieuwste versie ($current)", "You are using the latest version ($current)") else "")) }
                 }
             } catch (e: Exception) {
-                _state.update { it.copy(update = it.update.copy(busy = false, status = if (manual) "www.nvict.nl is niet bereikbaar" else it.update.status, problem = manual)) }
+                _state.update { it.copy(update = it.update.copy(busy = false, status = if (manual) tr("www.nvict.nl is niet bereikbaar", "www.nvict.nl cannot be reached") else it.update.status, problem = manual)) }
             }
         }
     }
@@ -1008,14 +1009,14 @@ class AuthModel(dir: File) {
     fun installUpdate(onStarted: () -> Unit) {
         val latest = latestVersion ?: return
         if (_state.value.update.busy) return
-        _state.update { it.copy(update = it.update.copy(busy = true, status = "Versie ${latest.version} ophalen…", problem = false)) }
+        _state.update { it.copy(update = it.update.copy(busy = true, status = tr("Versie ${latest.version} ophalen…", "Downloading version ${latest.version}…"), problem = false)) }
         scope.launch {
             try {
                 val file = withContext(Dispatchers.IO) { Updates.download(latest) }
                 withContext(Dispatchers.IO) { Updates.install(file) }
                 onStarted()
             } catch (e: Exception) {
-                _state.update { it.copy(update = it.update.copy(busy = false, status = "Bijwerken mislukt: ${e.message}", problem = true)) }
+                _state.update { it.copy(update = it.update.copy(busy = false, status = tr("Bijwerken mislukt: ${e.message}", "Updating failed: ${e.message}"), problem = true)) }
             }
         }
     }

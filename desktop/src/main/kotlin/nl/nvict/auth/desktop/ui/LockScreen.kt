@@ -1,5 +1,6 @@
 package nl.nvict.auth.desktop.ui
 
+import nl.nvict.auth.core.tr
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -48,7 +49,7 @@ fun SetupScreen(logo: Painter?, busy: Boolean, error: String?, helloAvailable: B
     var withHello by remember { mutableStateOf(true) }
     val problem = when {
         first.isNotEmpty() && !CodeRule.ok(first) -> CodeRule.problem(first)
-        second.isNotEmpty() && first != second -> "De twee codes zijn niet gelijk"
+        second.isNotEmpty() && first != second -> tr("De twee codes zijn niet gelijk", "The two codes are not the same")
         else -> error
     }
     val ready = CodeRule.ok(first) && first == second && !busy
@@ -61,25 +62,25 @@ fun SetupScreen(logo: Painter?, busy: Boolean, error: String?, helloAvailable: B
         Gap(24.dp)
         Column(Modifier.width(440.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(
-                "Kies een code voor de kluis op deze pc: minstens ${CodeRule.MIN_LENGTH} tekens en niet alleen cijfers. Die heb je " +
-                    "nodig als Windows Hello niet werkt en om de code later te wijzigen. Je codes haal je daarna binnen " +
-                    "via Instellingen › Synchroniseren, of voeg je ze hier toe.",
+                tr("Kies een code voor de kluis op deze pc: minstens ${CodeRule.MIN_LENGTH} tekens en niet alleen cijfers. Die heb je ", "Choose a code for the vault on this PC: at least ${CodeRule.MIN_LENGTH} characters and not only digits. You ") +
+                    tr("nodig als Windows Hello niet werkt en om de code later te wijzigen. Je codes haal je daarna binnen ", "need it when Windows Hello does not work and to change the code later. After that you get your codes ") +
+                    tr("via Instellingen › Synchroniseren, of voeg je ze hier toe.", "through Settings › Sync, or you add them here."),
                 color = NVictColors.TextSecondary, fontSize = 14.sp
             )
-            SecretField(first, { first = it }, "Code (minstens ${CodeRule.MIN_LENGTH} tekens)", enabled = !busy)
-            SecretField(second, { second = it }, "Code nog een keer", enabled = !busy, onEnter = { if (ready) onCreate(first, withHello && helloAvailable) })
+            SecretField(first, { first = it }, tr("Code (minstens ${CodeRule.MIN_LENGTH} tekens)", "Code (at least ${CodeRule.MIN_LENGTH} characters)"), enabled = !busy)
+            SecretField(second, { second = it }, tr("Code nog een keer", "Code once more"), enabled = !busy, onEnter = { if (ready) onCreate(first, withHello && helloAvailable) })
             if (helloAvailable) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = withHello, onCheckedChange = { withHello = it }, enabled = !busy)
-                    Text("Openen met Windows Hello", color = NVictColors.Text)
+                    Text(tr("Openen met Windows Hello", "Open with Windows Hello"), color = NVictColors.Text)
                 }
             }
             if (problem != null) Text(problem, color = NVictColors.Overdue, fontSize = 13.sp)
             Button(onClick = { onCreate(first, withHello && helloAvailable) }, enabled = ready, modifier = Modifier.fillMaxWidth()) {
-                Text(if (busy) "Kluis wordt gemaakt…" else "Kluis maken")
+                Text(if (busy) tr("Kluis wordt gemaakt…", "Creating the vault…") else tr("Kluis maken", "Create vault"))
             }
             Text(
-                "Let op: er is geen herstel. Zonder deze code en zonder back-up of synchronisatie zijn de codes op deze pc niet terug te halen.",
+                tr("Let op: er is geen herstel. Zonder deze code en zonder back-up of synchronisatie zijn de codes op deze pc niet terug te halen.", "Note: there is no recovery. Without this code and without a backup or sync the codes on this PC cannot be brought back."),
                 color = NVictColors.TextMuted, fontSize = 13.sp
             )
         }
@@ -113,16 +114,16 @@ fun LockScreen(
         Gap(64.dp)
         Brand(logo)
         Gap(8.dp)
-        Text("Vergrendeld", color = NVictColors.TextSecondary, fontSize = 14.sp)
+        Text(tr("Vergrendeld", "Locked"), color = NVictColors.TextSecondary, fontSize = 14.sp)
         if (clientName != null) {
             Gap(6.dp)
-            Text("Na het openen: codes van $clientName", color = NVictColors.Cyan, fontSize = 13.sp)
+            Text(tr("Na het openen: codes van $clientName", "After opening: codes of $clientName"), color = NVictColors.Cyan, fontSize = 13.sp)
         }
         Gap(28.dp)
         Column(Modifier.width(420.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (helloEnabled) {
                 Button(onClick = onHello, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
-                    Text(if (busy && !showCode) "Wacht op Windows Hello…" else "Openen met Windows Hello")
+                    Text(if (busy && !showCode) tr("Wacht op Windows Hello…", "Waiting for Windows Hello…") else tr("Openen met Windows Hello", "Open with Windows Hello"))
                 }
             }
             if (showCode) {
@@ -132,10 +133,10 @@ fun LockScreen(
                     onEnter = { if (code.isNotEmpty() && !busy) onCode(code) }
                 )
                 Button(onClick = { onCode(code) }, enabled = code.isNotEmpty() && !busy, modifier = Modifier.fillMaxWidth()) {
-                    Text(if (busy) "Bezig met openen…" else "Openen met code")
+                    Text(if (busy) tr("Bezig met openen…", "Opening…") else tr("Openen met code", "Open with code"))
                 }
             } else {
-                OutlinedButton(onClick = { showCode = true }, modifier = Modifier.fillMaxWidth()) { Text("Code gebruiken") }
+                OutlinedButton(onClick = { showCode = true }, modifier = Modifier.fillMaxWidth()) { Text(tr("Code gebruiken", "Use code")) }
             }
             if (error != null) {
                 Text(error, color = NVictColors.Overdue, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())

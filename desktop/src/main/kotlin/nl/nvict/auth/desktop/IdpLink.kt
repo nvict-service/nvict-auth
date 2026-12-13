@@ -1,5 +1,6 @@
 package nl.nvict.auth.desktop
 
+import nl.nvict.auth.core.tr
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
 import kotlinx.serialization.json.Json
@@ -114,7 +115,7 @@ object IdpLink {
     fun clients(): List<IdpClient> {
         val tokenFile = File(AppDir.idpLite, IDP_TOKEN_FILE)
         if (!tokenFile.exists()) {
-            throw IllegalStateException("IDP lite draait niet op deze pc, of de versie is te oud voor de koppeling. Start IDP lite en probeer het opnieuw.")
+            throw IllegalStateException(tr("IDP lite draait niet op deze pc, of de versie is te oud voor de koppeling. Start IDP lite en probeer het opnieuw.", "IDP lite is not running on this PC, or the version is too old for the link. Start IDP lite and try again."))
         }
         val token = tokenFile.readText().trim()
         val conn = try {
@@ -125,18 +126,18 @@ object IdpLink {
                 setRequestProperty("X-IDP-Token", token)
             }
         } catch (e: Exception) {
-            throw IllegalStateException("IDP lite is niet bereikbaar.")
+            throw IllegalStateException(tr("IDP lite is niet bereikbaar.", "IDP lite cannot be reached."))
         }
         try {
             val code = try {
                 conn.responseCode
             } catch (e: Exception) {
-                throw IllegalStateException("IDP lite draait niet. Start IDP lite en probeer het opnieuw.")
+                throw IllegalStateException(tr("IDP lite draait niet. Start IDP lite en probeer het opnieuw.", "IDP lite is not running. Start IDP lite and try again."))
             }
-            if (code == 404) throw IllegalStateException("Deze versie van IDP lite kent de koppeling met NVict Auth nog niet. Werk IDP lite bij.")
-            if (code != 200) throw IllegalStateException("IDP lite gaf een fout ($code). Start IDP lite opnieuw en probeer het nog eens.")
+            if (code == 404) throw IllegalStateException(tr("Deze versie van IDP lite kent de koppeling met NVict Auth nog niet. Werk IDP lite bij.", "This version of IDP lite does not know the link with NVict Auth yet. Update IDP lite."))
+            if (code != 200) throw IllegalStateException(tr("IDP lite gaf een fout ($code). Start IDP lite opnieuw en probeer het nog eens.", "IDP lite gave an error ($code). Restart IDP lite and try again."))
             val text = conn.inputStream.use { String(it.readBytes(), Charsets.UTF_8) }
-            val root = Json.parseToJsonElement(text) as? JsonObject ?: throw IllegalStateException("Onleesbaar antwoord van IDP lite.")
+            val root = Json.parseToJsonElement(text) as? JsonObject ?: throw IllegalStateException(tr("Onleesbaar antwoord van IDP lite.", "Unreadable answer from IDP lite."))
             val list = root["clients"] as? JsonArray ?: return emptyList()
             return list.mapNotNull { item ->
                 val o = item as? JsonObject ?: return@mapNotNull null

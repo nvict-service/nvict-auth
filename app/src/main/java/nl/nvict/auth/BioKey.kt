@@ -1,5 +1,6 @@
 package nl.nvict.auth
 
+import nl.nvict.auth.core.tr
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import java.security.KeyStore
@@ -47,7 +48,7 @@ object BioKey {
 
     /** Om de kluissleutel te verpakken (bij het aanzetten). Werkt pas na de vingerafdruk. */
     fun encryptCipher(): Cipher {
-        val key = key() ?: throw IllegalStateException("Geen sleutel")
+        val key = key() ?: throw IllegalStateException(tr("Geen sleutel", "No key"))
         return Cipher.getInstance(TRANSFORMATION).apply { init(Cipher.ENCRYPT_MODE, key) }
     }
 
@@ -56,7 +57,7 @@ object BioKey {
      * vingerafdrukken op het toestel gewijzigd zijn.
      */
     fun decryptCipher(iv: ByteArray): Cipher {
-        val key = key() ?: throw IllegalStateException("Geen sleutel")
+        val key = key() ?: throw IllegalStateException(tr("Geen sleutel", "No key"))
         return Cipher.getInstance(TRANSFORMATION).apply { init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, iv)) }
     }
 }

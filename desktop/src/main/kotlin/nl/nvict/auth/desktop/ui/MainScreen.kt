@@ -1,5 +1,6 @@
 package nl.nvict.auth.desktop.ui
 
+import nl.nvict.auth.core.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -167,26 +168,26 @@ fun MainScreen(state: AuthModel.UiState, model: AuthModel, host: Host) {
             )
             Column(Modifier.padding(horizontal = 16.dp)) {
                 if (filter != null) {
-                    Notice("Codes van ${filter.name} (${filter.id})", NVictColors.Cyan, "Alle codes") { model.clearClient() }
+                    Notice(tr("Codes van ${filter.name} (${filter.id})", "Codes of ${filter.name} (${filter.id})"), NVictColors.Cyan, tr("Alle codes", "All codes")) { model.clearClient() }
                 }
                 if (state.update.version.isNotEmpty()) {
                     Notice(
                         if (state.update.problem || state.update.busy) state.update.status
-                        else "NVict Auth ${state.update.version} is beschikbaar (je gebruikt ${host.version}).",
+                        else tr("NVict Auth ${state.update.version} is beschikbaar (je gebruikt ${host.version}).", "NVict Auth ${state.update.version} is available (you are using ${host.version})."),
                         if (state.update.problem) NVictColors.Warn else NVictColors.Cyan,
-                        if (state.update.busy) null else "Bijwerken"
+                        if (state.update.busy) null else tr("Bijwerken", "Update")
                     ) { model.installUpdate { kotlin.system.exitProcess(0) } }
                 }
                 if (state.clockOffset != 0L) {
                     val seconds = kotlin.math.abs(state.clockOffset)
                     Notice(
-                        "De klok van deze pc loopt $seconds seconden ${if (state.clockOffset > 0) "achter" else "voor"} op je eigen server. " +
-                            "Codes kunnen daardoor geweigerd worden; zet de tijd van Windows op automatisch.",
+                        tr("De klok van deze pc loopt $seconds seconden ${if (state.clockOffset > 0) "achter" else "voor"} op je eigen server. ", "The clock of this PC is $seconds seconds ${if (state.clockOffset > 0) "behind" else "ahead of"} your own server. ") +
+                            tr("Codes kunnen daardoor geweigerd worden; zet de tijd van Windows op automatisch.", "Codes may be refused because of that; set the time of Windows to automatic."),
                         NVictColors.Warn, null
                     ) {}
                 }
                 if (state.sync.problem && state.sync.status.isNotEmpty()) {
-                    Notice("Synchroniseren: ${state.sync.status}", NVictColors.Overdue, "Opnieuw") { model.syncNow() }
+                    Notice("Synchroniseren: ${state.sync.status}", NVictColors.Overdue, tr("Opnieuw", "Again")) { model.syncNow() }
                 }
             }
             if (tab == TAB_TRASH && filter == null) {
@@ -196,21 +197,21 @@ fun MainScreen(state: AuthModel.UiState, model: AuthModel, host: Host) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
                             when {
-                                query.isNotBlank() -> "Niets gevonden voor \"$query\""
-                                filter != null -> "Nog geen codes bij deze klant"
-                                vault.visible.isEmpty() -> "Nog geen codes op deze pc"
-                                else -> "Geen codes in deze groep"
+                                query.isNotBlank() -> tr("Niets gevonden voor \"$query\"", "Nothing found for \"$query\"")
+                                filter != null -> tr("Nog geen codes bij deze klant", "No codes for this client yet")
+                                vault.visible.isEmpty() -> tr("Nog geen codes op deze pc", "No codes on this PC yet")
+                                else -> tr("Geen codes in deze groep", "No codes in this group")
                             },
                             color = NVictColors.TextSecondary, fontSize = 15.sp
                         )
                         if (vault.visible.isEmpty() && !state.sync.configured) {
                             Gap(8.dp)
                             Text(
-                                "Stel synchroniseren in om de codes van je telefoon op te halen, of voeg een code toe.",
+                                tr("Stel synchroniseren in om de codes van je telefoon op te halen, of voeg een code toe.", "Set up sync to get the codes of your phone, or add a code."),
                                 color = NVictColors.TextMuted, fontSize = 13.sp
                             )
                             Gap(12.dp)
-                            Button(onClick = { dialog = Dlg.Settings }) { Text("Synchroniseren instellen") }
+                            Button(onClick = { dialog = Dlg.Settings }) { Text(tr("Synchroniseren instellen", "Set up sync")) }
                         }
                     }
                 }
@@ -229,25 +230,25 @@ fun MainScreen(state: AuthModel.UiState, model: AuthModel, host: Host) {
                             now = now,
                             onCopy = { code ->
                                 host.copy(code)
-                                model.message("Code van ${entry.title} gekopieerd")
+                                model.message(tr("Code van ${entry.title} gekopieerd", "Code of ${entry.title} copied"))
                             }
                         ) { close ->
-                            DropdownMenuItem(text = { Text("Bewerken") }, onClick = { close(); dialog = Dlg.Edit(entry, isNew = false) })
+                            DropdownMenuItem(text = { Text(tr("Bewerken", "Edit")) }, onClick = { close(); dialog = Dlg.Edit(entry, isNew = false) })
                             DropdownMenuItem(
-                                text = { Text(if (entry.favorite) "Niet meer vastzetten" else "Vastzetten") },
+                                text = { Text(if (entry.favorite) tr("Niet meer vastzetten", "Unpin") else tr("Vastzetten", "Pin")) },
                                 onClick = { close(); model.setFavorite(setOf(entry.id), !entry.favorite) }
                             )
-                            DropdownMenuItem(text = { Text("Naar groep…") }, onClick = { close(); dialog = Dlg.Move(entry) })
+                            DropdownMenuItem(text = { Text(tr("Naar groep…", "To group…")) }, onClick = { close(); dialog = Dlg.Move(entry) })
                             if (AppDir.hasIdpLite || entry.clientId.isNotEmpty()) {
-                                DropdownMenuItem(text = { Text("Klant…") }, onClick = { close(); dialog = Dlg.Client(entry) })
+                                DropdownMenuItem(text = { Text(tr("Klant…", "Client…")) }, onClick = { close(); dialog = Dlg.Client(entry) })
                             }
-                            DropdownMenuItem(text = { Text("QR-code tonen") }, onClick = { close(); dialog = Dlg.ShowQr(entry) })
+                            DropdownMenuItem(text = { Text(tr("QR-code tonen", "Show QR code")) }, onClick = { close(); dialog = Dlg.ShowQr(entry) })
                             if (query.isBlank()) {
-                                DropdownMenuItem(text = { Text("Omhoog") }, onClick = { close(); move(entry, -1) })
-                                DropdownMenuItem(text = { Text("Omlaag") }, onClick = { close(); move(entry, 1) })
+                                DropdownMenuItem(text = { Text(tr("Omhoog", "Up")) }, onClick = { close(); move(entry, -1) })
+                                DropdownMenuItem(text = { Text(tr("Omlaag", "Down")) }, onClick = { close(); move(entry, 1) })
                             }
                             HorizontalDivider()
-                            DropdownMenuItem(text = { Text("Verwijderen") }, onClick = { close(); dialog = Dlg.Trash(entry) })
+                            DropdownMenuItem(text = { Text(tr("Verwijderen", "Delete")) }, onClick = { close(); dialog = Dlg.Trash(entry) })
                         }
                     }
                 }
@@ -270,7 +271,7 @@ fun MainScreen(state: AuthModel.UiState, model: AuthModel, host: Host) {
             onCancel = { dialog = null }
         )
         is Dlg.Trash -> ConfirmDialog(
-            "Code verwijderen", "\"${d.entry.title}\" gaat naar de prullenbak en is daar 30 dagen terug te halen.", "Verwijderen",
+            tr("Code verwijderen", "Delete code"), tr("\"${d.entry.title}\" gaat naar de prullenbak en is daar 30 dagen terug te halen.", "\"${d.entry.title}\" goes to the trash and can be restored from there for 30 days."), tr("Verwijderen", "Delete"),
             onConfirm = { model.trash(setOf(d.entry.id)); dialog = null }, onCancel = { dialog = null }
         )
         Dlg.Groups -> GroupsDialog(vault, model) { dialog = null }
@@ -281,10 +282,10 @@ fun MainScreen(state: AuthModel.UiState, model: AuthModel, host: Host) {
     if (state.weakCode && dialog == null) {
         ChangeCodeDialog(
             busy = state.busy,
-            intro = "De code van de kluis op deze pc moet sterker: minstens ${CodeRule.MIN_LENGTH} tekens en niet alleen cijfers. " +
-                "Het kluisbestand staat in je gebruikersmap; met een korte code is het snel te kraken als iemand dat bestand in " +
-                "handen krijgt. Voldoet je huidige code al, vul die dan ook in als nieuwe code.",
-            cancel = "Later",
+            intro = tr("De code van de kluis op deze pc moet sterker: minstens ${CodeRule.MIN_LENGTH} tekens en niet alleen cijfers. ", "The code of the vault on this PC must be stronger: at least ${CodeRule.MIN_LENGTH} characters and not only digits. ") +
+                tr("Het kluisbestand staat in je gebruikersmap; met een korte code is het snel te kraken als iemand dat bestand in ", "The vault file is in your user folder; with a short code it is quickly cracked if someone gets hold of that ") +
+                tr("handen krijgt. Voldoet je huidige code al, vul die dan ook in als nieuwe code.", "file. If your current code already qualifies, enter it as the new code as well."),
+            cancel = tr("Later", "Later"),
             onChange = { old, new -> model.changeCode(old, new) },
             onCancel = { model.dismissWeakCode() }
         )
@@ -292,9 +293,9 @@ fun MainScreen(state: AuthModel.UiState, model: AuthModel, host: Host) {
 
     if (state.backupToRestore != null) {
         PasswordDialog(
-            title = "Back-up terugzetten",
-            text = "Vul het wachtwoord van dit back-upbestand in. Wat al in de kluis staat blijft staan.",
-            confirm = "Terugzetten", repeat = false, busy = state.busy,
+            title = tr("Back-up terugzetten", "Restore backup"),
+            text = tr("Vul het wachtwoord van dit back-upbestand in. Wat al in de kluis staat blijft staan.", "Enter the password of this backup file. What is already in the vault stays."),
+            confirm = tr("Terugzetten", "Restore"), repeat = false, busy = state.busy,
             onConfirm = model::restoreBackup, onCancel = model::cancelRestore
         )
     }
@@ -311,19 +312,19 @@ private fun Sidebar(vault: Vault, tab: String, logo: Painter?, onTab: (String) -
             Text("NVict Auth", color = NVictColors.Title, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-            SideItem("Alle codes", vault.visible.size, tab == TAB_ALL, NVictColors.Cyan) { onTab(TAB_ALL) }
+            SideItem(tr("Alle codes", "All codes"), vault.visible.size, tab == TAB_ALL, NVictColors.Cyan) { onTab(TAB_ALL) }
             vault.visibleGroups.forEach { g ->
                 SideItem(g.name, vault.inGroup(g.id).size, tab == g.id, if (g.color == 0L) NVictColors.Purple else Color(g.color)) { onTab(g.id) }
             }
             val loose = vault.ungrouped.size
             if (vault.visibleGroups.isNotEmpty() && loose > 0) {
-                SideItem("Zonder groep", loose, tab == TAB_NONE, NVictColors.TextMuted) { onTab(TAB_NONE) }
+                SideItem(tr("Zonder groep", "No group"), loose, tab == TAB_NONE, NVictColors.TextMuted) { onTab(TAB_NONE) }
             }
         }
         HorizontalDivider(color = NVictColors.Line)
         Gap(6.dp)
-        SideItem("Prullenbak", vault.trashed.size, tab == TAB_TRASH, NVictColors.TextMuted) { onTab(TAB_TRASH) }
-        TextButton(onClick = onGroups) { Text("Groepen beheren") }
+        SideItem(tr("Prullenbak", "Trash"), vault.trashed.size, tab == TAB_TRASH, NVictColors.TextMuted) { onTab(TAB_TRASH) }
+        TextButton(onClick = onGroups) { Text(tr("Groepen beheren", "Manage groups")) }
     }
 }
 
@@ -362,53 +363,53 @@ private fun TopBar(
     ) {
         OutlinedTextField(
             value = query, onValueChange = onQuery, singleLine = true,
-            placeholder = { Text(if (AppDir.hasIdpLite) "Zoeken op naam, account, groep of klant" else "Zoeken op naam, account of groep") },
+            placeholder = { Text(if (AppDir.hasIdpLite) tr("Zoeken op naam, account, groep of klant", "Search by name, account, group or client") else tr("Zoeken op naam, account of groep", "Search by name, account or group")) },
             trailingIcon = { if (query.isNotEmpty()) TextButton(onClick = { onQuery("") }) { Text("✕") } },
             modifier = Modifier.weight(1f)
         )
         GapW(12.dp)
         Choice(
             current = state.sortCustom, options = listOf(false, true),
-            label = { if (it) "Eigen volgorde" else "Op naam" }, onPick = { model.setSortCustom(it) }
+            label = { if (it) tr("Eigen volgorde", "Custom order") else tr("Op naam", "By name") }, onPick = { model.setSortCustom(it) }
         )
         GapW(8.dp)
         Box {
-            Button(onClick = { adding = true }) { Text("+ Toevoegen") }
+            Button(onClick = { adding = true }) { Text(tr("+ Toevoegen", "+ Add")) }
             DropdownMenu(expanded = adding, onDismissRequest = { adding = false }) {
-                DropdownMenuItem(text = { Text("QR-code van het scherm lezen") }, onClick = { adding = false; host.scanScreen() })
-                DropdownMenuItem(text = { Text("QR-code van het klembord (schermknipsel)") }, onClick = {
+                DropdownMenuItem(text = { Text(tr("QR-code van het scherm lezen", "Read QR code from the screen")) }, onClick = { adding = false; host.scanScreen() })
+                DropdownMenuItem(text = { Text(tr("QR-code van het klembord (schermknipsel)", "QR code from the clipboard (screen snip)")) }, onClick = {
                     adding = false
                     val image = Qr.clipboardImage()
-                    if (image == null) model.message("Er staat geen afbeelding op het klembord (Windows-toets + Shift + S)")
+                    if (image == null) model.message(tr("Er staat geen afbeelding op het klembord (Windows-toets + Shift + S)", "There is no image on the clipboard (Windows key + Shift + S)"))
                     else model.scanImage(image)
                 })
-                DropdownMenuItem(text = { Text("QR-code uit een afbeelding…") }, onClick = {
+                DropdownMenuItem(text = { Text(tr("QR-code uit een afbeelding…", "QR code from an image…")) }, onClick = {
                     adding = false
-                    host.pickFile("Afbeelding met QR-code", "*.png;*.jpg;*.jpeg;*.bmp;*.gif")?.let { file ->
-                        model.scanImage({ Qr.decodeFile(file) }, "Geen QR-code gevonden in deze afbeelding")
+                    host.pickFile(tr("Afbeelding met QR-code", "Image with QR code"), "*.png;*.jpg;*.jpeg;*.bmp;*.gif")?.let { file ->
+                        model.scanImage({ Qr.decodeFile(file) }, tr("Geen QR-code gevonden in deze afbeelding", "No QR code found in this image"))
                     }
                 })
-                DropdownMenuItem(text = { Text("Link plakken (otpauth://…)") }, onClick = {
+                DropdownMenuItem(text = { Text(tr("Link plakken (otpauth://…)", "Paste link (otpauth://…)")) }, onClick = {
                     adding = false
                     val text = Qr.clipboardText()
-                    if (text.isNullOrBlank()) model.message("Er staat geen tekst op het klembord") else model.scanned(text)
+                    if (text.isNullOrBlank()) model.message(tr("Er staat geen tekst op het klembord", "There is no text on the clipboard")) else model.scanned(text)
                 })
-                DropdownMenuItem(text = { Text("Handmatig invoeren") }, onClick = { adding = false; onNew() })
+                DropdownMenuItem(text = { Text(tr("Handmatig invoeren", "Enter by hand")) }, onClick = { adding = false; onNew() })
                 HorizontalDivider()
-                DropdownMenuItem(text = { Text("Importeren uit een bestand…") }, onClick = {
+                DropdownMenuItem(text = { Text(tr("Importeren uit een bestand…", "Import from a file…")) }, onClick = {
                     adding = false
-                    host.pickFile("Back-up of tekstbestand met codes", null)?.let { model.importFile(it) }
+                    host.pickFile(tr("Back-up of tekstbestand met codes", "Backup or text file with codes"), null)?.let { model.importFile(it) }
                 })
             }
         }
         GapW(4.dp)
         if (state.sync.configured) {
             IconButton(onClick = { model.syncNow() }, enabled = !state.sync.busy) {
-                Icon(Icons.Filled.Refresh, contentDescription = "Synchroniseren", tint = if (state.sync.problem) NVictColors.Overdue else NVictColors.TextSecondary)
+                Icon(Icons.Filled.Refresh, contentDescription = tr("Synchroniseren", "Sync"), tint = if (state.sync.problem) NVictColors.Overdue else NVictColors.TextSecondary)
             }
         }
-        IconButton(onClick = onSettings) { Icon(Icons.Filled.Settings, contentDescription = "Instellingen", tint = NVictColors.TextSecondary) }
-        IconButton(onClick = { model.lock() }) { Icon(Icons.Filled.Lock, contentDescription = "Vergrendelen", tint = NVictColors.TextSecondary) }
+        IconButton(onClick = onSettings) { Icon(Icons.Filled.Settings, contentDescription = tr("Instellingen", "Settings"), tint = NVictColors.TextSecondary) }
+        IconButton(onClick = { model.lock() }) { Icon(Icons.Filled.Lock, contentDescription = tr("Vergrendelen", "Lock"), tint = NVictColors.TextSecondary) }
     }
 }
 
@@ -488,7 +489,7 @@ private fun EntryCard(
             GapW(12.dp)
             if (left <= 5) {
                 Text(
-                    "straks " + Totp.spaced(entry.codeAt(now + period * 1000L)), color = NVictColors.TextSecondary,
+                    tr("straks ", "next ") + Totp.spaced(entry.codeAt(now + period * 1000L)), color = NVictColors.TextSecondary,
                     fontSize = 13.sp, fontFamily = FontFamily.Monospace
                 )
             }
@@ -515,12 +516,12 @@ private fun TrashPane(vault: Vault, now: Long, model: AuthModel) {
     var confirmEmpty by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Prullenbak", color = NVictColors.Title, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-            if (trashed.isNotEmpty()) OutlinedButton(onClick = { confirmEmpty = true }) { Text("Prullenbak leegmaken") }
+            Text(tr("Prullenbak", "Trash"), color = NVictColors.Title, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            if (trashed.isNotEmpty()) OutlinedButton(onClick = { confirmEmpty = true }) { Text(tr("Prullenbak leegmaken", "Empty trash")) }
         }
-        Hint("Verwijderde codes blijven hier 30 dagen staan en gaan daarna definitief weg.")
+        Hint(tr("Verwijderde codes blijven hier 30 dagen staan en gaan daarna definitief weg.", "Deleted codes stay here for 30 days and are then removed for good."))
         Gap(10.dp)
-        if (trashed.isEmpty()) Text("De prullenbak is leeg", color = NVictColors.TextSecondary, fontSize = 14.sp)
+        if (trashed.isEmpty()) Text(tr("De prullenbak is leeg", "The trash is empty"), color = NVictColors.TextSecondary, fontSize = 14.sp)
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(trashed, key = { it.id }) { entry ->
                 Row(
@@ -533,19 +534,19 @@ private fun TrashPane(vault: Vault, now: Long, model: AuthModel) {
                         Text(entry.title, color = NVictColors.Text, fontSize = 14.sp)
                         val days = vault.daysLeft(entry, now)
                         Text(
-                            listOf(entry.account, if (days == 1) "nog 1 dag" else "nog $days dagen").filter { it.isNotBlank() }.joinToString(" · "),
+                            listOf(entry.account, if (days == 1) tr("nog 1 dag", "1 day left") else tr("nog $days dagen", "$days days left")).filter { it.isNotBlank() }.joinToString(" · "),
                             color = NVictColors.TextMuted, fontSize = 12.sp
                         )
                     }
-                    TextButton(onClick = { model.restore(setOf(entry.id)) }) { Text("Terugzetten") }
-                    TextButton(onClick = { model.deleteEntry(entry.id) }) { Text("Definitief weg", color = NVictColors.Overdue) }
+                    TextButton(onClick = { model.restore(setOf(entry.id)) }) { Text(tr("Terugzetten", "Restore")) }
+                    TextButton(onClick = { model.deleteEntry(entry.id) }) { Text(tr("Definitief weg", "Remove for good"), color = NVictColors.Overdue) }
                 }
             }
         }
     }
     if (confirmEmpty) {
         ConfirmDialog(
-            "Prullenbak leegmaken", "Alle codes in de prullenbak gaan definitief weg, ook op je andere toestellen.", "Leegmaken",
+            tr("Prullenbak leegmaken", "Empty trash"), tr("Alle codes in de prullenbak gaan definitief weg, ook op je andere toestellen.", "All codes in the trash are removed for good, on your other devices too."), tr("Leegmaken", "Empty"),
             onConfirm = { confirmEmpty = false; model.emptyTrash() }, onCancel = { confirmEmpty = false }
         )
     }

@@ -1,5 +1,6 @@
 package nl.nvict.auth.desktop
 
+import nl.nvict.auth.core.tr
 import com.sun.jna.platform.win32.Crypt32Util
 import com.sun.jna.platform.win32.User32
 import nl.nvict.auth.core.VaultCrypto
@@ -47,13 +48,13 @@ object Hello {
         val sealed = try {
             Crypt32Util.cryptUnprotectData(wrapped)
         } catch (e: Throwable) {
-            throw HelloException("Dit kluisbestand hoort bij een ander Windows-account of een andere pc.", gone = true)
+            throw HelloException(tr("Dit kluisbestand hoort bij een ander Windows-account of een andere pc.", "This vault file belongs to another Windows account or another PC."), gone = true)
         }
         val helloKey = keyFrom(challenge, create = false)
         return try {
             VaultCrypto.open(helloKey, sealed)
         } catch (e: Exception) {
-            throw HelloException("De sleutel van Windows Hello is gewijzigd.", gone = true)
+            throw HelloException(tr("De sleutel van Windows Hello is gewijzigd.", "The key of Windows Hello has changed."), gone = true)
         }
     }
 
@@ -64,7 +65,7 @@ object Hello {
 
     /** Voert het script uit en geeft de uitkomst terug, of gooit een [HelloException] met de reden. */
     private fun run(mode: String, challenge: String, create: Boolean): String {
-        if (!isWindows) throw HelloException("Windows Hello is er alleen op Windows.")
+        if (!isWindows) throw HelloException(tr("Windows Hello is er alleen op Windows.", "Windows Hello only exists on Windows."))
         val text = SCRIPT.replace('§', '$')
             .replace("@MODE@", mode)
             .replace("@CHALLENGE@", challenge)
@@ -77,7 +78,7 @@ object Hello {
                 exe.path, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", encoded
             ).redirectError(ProcessBuilder.Redirect.DISCARD).start()
         } catch (e: Exception) {
-            throw HelloException("Windows Hello is niet te starten: ${e.message}")
+            throw HelloException(tr("Windows Hello is niet te starten: ${e.message}", "Windows Hello cannot be started: ${e.message}"))
         }
         process.outputStream.close()
         // Het venster van Windows Hello komt soms achter andere vensters terecht: naar voren halen
@@ -89,20 +90,20 @@ object Hello {
         }
         if (!process.waitFor(TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
             process.destroyForcibly()
-            throw HelloException("Windows Hello reageert niet.")
+            throw HelloException(tr("Windows Hello reageert niet.", "Windows Hello does not respond."))
         }
         val line = output.lineSequence().map { it.trim() }.lastOrNull { it.startsWith("NVA ") }
-            ?: throw HelloException("Windows Hello gaf geen antwoord.")
+            ?: throw HelloException(tr("Windows Hello gaf geen antwoord.", "Windows Hello gave no answer."))
         val parts = line.split(' ', limit = 3)
         val value = parts.getOrElse(2) { "" }
         if (parts.getOrNull(1) == "OK") return value
         throw when {
             value.startsWith("UserCanceled") -> HelloException("Geannuleerd.", cancelled = true)
-            value.startsWith("NotFound") -> HelloException("De sleutel van Windows Hello bestaat niet meer.", gone = true)
-            value.startsWith("UserPrefersPassword") -> HelloException("Windows Hello is geannuleerd.", cancelled = true)
-            value.startsWith("SecurityDeviceLocked") -> HelloException("Windows Hello is tijdelijk geblokkeerd. Probeer het later opnieuw.")
-            value.startsWith("NotSupported") -> HelloException("Windows Hello staat niet ingesteld op deze pc.")
-            else -> HelloException("Windows Hello is mislukt ($value).")
+            value.startsWith("NotFound") -> HelloException(tr("De sleutel van Windows Hello bestaat niet meer.", "The key of Windows Hello no longer exists."), gone = true)
+            value.startsWith("UserPrefersPassword") -> HelloException(tr("Windows Hello is geannuleerd.", "Windows Hello was cancelled."), cancelled = true)
+            value.startsWith("SecurityDeviceLocked") -> HelloException(tr("Windows Hello is tijdelijk geblokkeerd. Probeer het later opnieuw.", "Windows Hello is temporarily blocked. Try again later."))
+            value.startsWith("NotSupported") -> HelloException(tr("Windows Hello staat niet ingesteld op deze pc.", "Windows Hello is not set up on this PC."))
+            else -> HelloException(tr("Windows Hello is mislukt ($value).", "Windows Hello failed ($value)."))
         }
     }
 

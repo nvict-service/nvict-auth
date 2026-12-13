@@ -1,5 +1,6 @@
 package nl.nvict.auth
 
+import nl.nvict.auth.core.tr
 import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
@@ -17,7 +18,7 @@ object BackupFolder {
         val id = DocumentsContract.getTreeDocumentId(Uri.parse(folder))
         id.substringAfter(':').ifEmpty { id }
     } catch (e: Exception) {
-        "gekozen map"
+        tr("gekozen map", "chosen folder")
     }
 
     private fun children(context: Context, tree: Uri): List<Pair<String, Uri>> {
@@ -40,12 +41,12 @@ object BackupFolder {
     private fun create(context: Context, tree: Uri, name: String): Uri {
         val parent = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
         return DocumentsContract.createDocument(context.contentResolver, parent, "application/octet-stream", name)
-            ?: throw IllegalStateException("het bestand is niet aan te maken in de gekozen map")
+            ?: throw IllegalStateException(tr("het bestand is niet aan te maken in de gekozen map", "the file cannot be created in the chosen folder"))
     }
 
     private fun fill(context: Context, target: Uri, mode: String, text: String) {
         val out = context.contentResolver.openOutputStream(target, mode)
-            ?: throw IllegalStateException("het bestand is niet te openen")
+            ?: throw IllegalStateException(tr("het bestand is niet te openen", "the file cannot be opened"))
         out.use { it.write(text.toByteArray(Charsets.UTF_8)) }
     }
 
@@ -53,7 +54,7 @@ object BackupFolder {
     fun read(context: Context, folder: String, name: String): String? {
         val tree = Uri.parse(folder)
         val uri = children(context, tree).firstOrNull { it.first == name }?.second ?: return null
-        val input = context.contentResolver.openInputStream(uri) ?: throw IllegalStateException("het bestand is niet te openen")
+        val input = context.contentResolver.openInputStream(uri) ?: throw IllegalStateException(tr("het bestand is niet te openen", "the file cannot be opened"))
         return input.use { it.readBytes().toString(Charsets.UTF_8) }
     }
 

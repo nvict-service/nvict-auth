@@ -1,5 +1,6 @@
 package nl.nvict.auth.ui
 
+import nl.nvict.auth.core.tr
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -65,7 +66,7 @@ fun AppHeader(title: String, onBack: (() -> Unit)? = null, actions: @Composable 
     ) {
         if (onBack != null) {
             IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Terug", tint = NVictColors.Text)
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr("Terug", "Back"), tint = NVictColors.Text)
             }
         }
         Text(
@@ -95,14 +96,14 @@ fun SectionTitle(text: String, info: String = "") {
 fun InfoButton(title: String, text: String) {
     var open by remember { mutableStateOf(false) }
     IconButton(onClick = { open = true }, modifier = Modifier.size(32.dp)) {
-        Icon(Icons.Outlined.Info, contentDescription = "Uitleg", tint = NVictColors.TextMuted, modifier = Modifier.size(20.dp))
+        Icon(Icons.Outlined.Info, contentDescription = tr("Uitleg", "Explanation"), tint = NVictColors.TextMuted, modifier = Modifier.size(20.dp))
     }
     if (open) {
         AlertDialog(
             onDismissRequest = { open = false },
             title = { Text(title) },
             text = { Text(text) },
-            confirmButton = { TextButton(onClick = { open = false }) { Text("Sluiten") } }
+            confirmButton = { TextButton(onClick = { open = false }) { Text(tr("Sluiten", "Close")) } }
         )
     }
 }
@@ -247,8 +248,8 @@ fun PasswordDialog(
     var first by rememberSaveable { mutableStateOf("") }
     var second by rememberSaveable { mutableStateOf("") }
     val problem = when {
-        first.length < minLength -> if (first.isEmpty()) null else "Minstens $minLength tekens"
-        repeat && second.isNotEmpty() && first != second -> "De twee zijn niet gelijk"
+        first.length < minLength -> if (first.isEmpty()) null else tr("Minstens $minLength tekens", "At least $minLength characters")
+        repeat && second.isNotEmpty() && first != second -> tr("De twee zijn niet gelijk", "The two are not the same")
         else -> null
     }
     val ready = first.length >= minLength && (!repeat || first == second) && !busy
@@ -258,14 +259,14 @@ fun PasswordDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(text, color = NVictColors.TextSecondary, fontSize = 14.sp)
-                SecretField(first, { first = it }, "Wachtwoord", enabled = !busy)
-                if (repeat) SecretField(second, { second = it }, "Nog een keer", enabled = !busy)
+                SecretField(first, { first = it }, tr("Wachtwoord", "Password"), enabled = !busy)
+                if (repeat) SecretField(second, { second = it }, tr("Nog een keer", "Once more"), enabled = !busy)
                 if (problem != null) Text(problem, color = NVictColors.Overdue, fontSize = 13.sp)
-                if (busy) Text("Even geduld…", color = NVictColors.TextSecondary, fontSize = 13.sp)
+                if (busy) Text(tr("Even geduld…", "One moment…"), color = NVictColors.TextSecondary, fontSize = 13.sp)
             }
         },
         confirmButton = { TextButton(onClick = { onConfirm(first) }, enabled = ready) { Text(confirm) } },
-        dismissButton = { TextButton(onClick = onCancel, enabled = !busy) { Text("Annuleren") } }
+        dismissButton = { TextButton(onClick = onCancel, enabled = !busy) { Text(tr("Annuleren", "Cancel")) } }
     )
 }
 
@@ -277,12 +278,12 @@ fun NameDialog(title: String, initial: String, confirm: String, onConfirm: (Stri
         onDismissRequest = onCancel,
         title = { Text(title) },
         text = {
-            OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Naam") }, singleLine = true)
+            OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text(tr("Naam", "Name")) }, singleLine = true)
         },
         confirmButton = {
             TextButton(onClick = { onConfirm(name.trim()) }, enabled = name.isNotBlank()) { Text(confirm) }
         },
-        dismissButton = { TextButton(onClick = onCancel) { Text("Annuleren") } }
+        dismissButton = { TextButton(onClick = onCancel) { Text(tr("Annuleren", "Cancel")) } }
     )
 }
 

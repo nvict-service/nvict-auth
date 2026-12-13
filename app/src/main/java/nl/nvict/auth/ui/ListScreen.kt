@@ -1,5 +1,6 @@
 package nl.nvict.auth.ui
 
+import nl.nvict.auth.core.tr
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -201,25 +202,25 @@ fun ListScreen(state: AuthViewModel.UiState, actions: ListActions, openTab: Stri
         Column(Modifier.fillMaxSize()) {
             when (mode) {
                 Mode.SELECT -> {
-                    AppHeader(if (selected.size == 1) "1 geselecteerd" else "${selected.size} geselecteerd", onBack = { mode = Mode.NORMAL; selected = emptySet() })
+                    AppHeader(if (selected.size == 1) tr("1 geselecteerd", "1 selected") else "${selected.size} geselecteerd", onBack = { mode = Mode.NORMAL; selected = emptySet() })
                     Row(
                         Modifier.fillMaxWidth().background(NVictColors.Header).horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         val any = selected.isNotEmpty()
                         TextButton(onClick = { selected = if (selected.size == shown.size) emptySet() else shown.map { it.id }.toSet() }) {
-                            Text(if (selected.size == shown.size && any) "Niets" else "Alles")
+                            Text(if (selected.size == shown.size && any) tr("Niets", "None") else tr("Alles", "All"))
                         }
-                        TextButton(onClick = { moving = selected }, enabled = any) { Text("Naar groep") }
+                        TextButton(onClick = { moving = selected }, enabled = any) { Text(tr("Naar groep", "To group")) }
                         actions.client?.let { pick ->
-                            TextButton(onClick = { pick(selected); mode = Mode.NORMAL; selected = emptySet() }, enabled = any) { Text("Klant") }
+                            TextButton(onClick = { pick(selected); mode = Mode.NORMAL; selected = emptySet() }, enabled = any) { Text(tr("Klant", "Client")) }
                         }
                         val allFavorite = any && shown.filter { it.id in selected }.all { it.favorite }
                         TextButton(onClick = { actions.favorite(selected, !allFavorite) }, enabled = any) {
-                            Text(if (allFavorite) "Losmaken" else "Vastzetten")
+                            Text(if (allFavorite) tr("Losmaken", "Unpin") else tr("Vastzetten", "Pin"))
                         }
                         TextButton(onClick = { actions.trash(selected); selected = emptySet(); mode = Mode.NORMAL }, enabled = any) {
-                            Text("Verwijderen", color = if (any) NVictColors.Overdue else NVictColors.TextMuted)
+                            Text(tr("Verwijderen", "Delete"), color = if (any) NVictColors.Overdue else NVictColors.TextMuted)
                         }
                     }
                 }
@@ -227,10 +228,10 @@ fun ListScreen(state: AuthViewModel.UiState, actions: ListActions, openTab: Stri
                 Mode.NORMAL -> {
                     AppHeader("NVict Auth") {
                         IconButton(onClick = { searching = !searching; if (!searching) query = "" }) {
-                            Icon(if (searching) Icons.Filled.Close else Icons.Filled.Search, contentDescription = "Zoeken", tint = NVictColors.Text)
+                            Icon(if (searching) Icons.Filled.Close else Icons.Filled.Search, contentDescription = tr("Zoeken", "Search"), tint = NVictColors.Text)
                         }
                         IconButton(onClick = actions.lock) {
-                            Icon(Icons.Filled.Lock, contentDescription = "Vergrendelen", tint = NVictColors.Text)
+                            Icon(Icons.Filled.Lock, contentDescription = tr("Vergrendelen", "Lock"), tint = NVictColors.Text)
                         }
                         Box {
                             IconButton(onClick = { menu = true }) {
@@ -238,29 +239,29 @@ fun ListScreen(state: AuthViewModel.UiState, actions: ListActions, openTab: Stri
                             }
                             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                                 DropdownMenuItem(
-                                    text = { Text("Op naam") },
+                                    text = { Text(tr("Op naam", "By name")) },
                                     leadingIcon = { Icon(Icons.Filled.SortByAlpha, contentDescription = null) },
                                     trailingIcon = { if (!state.sortCustom) Icon(Icons.Filled.Check, contentDescription = null) },
                                     onClick = { menu = false; actions.sortCustom(false) }
                                 )
                                 DropdownMenuItem(
-                                    text = { Text("Eigen volgorde") },
+                                    text = { Text(tr("Eigen volgorde", "Custom order")) },
                                     leadingIcon = { Icon(Icons.Filled.SwapVert, contentDescription = null) },
                                     trailingIcon = { if (state.sortCustom) Icon(Icons.Filled.Check, contentDescription = null) },
                                     onClick = { menu = false; actions.sortCustom(true) }
                                 )
-                                DropdownMenuItem(text = { Text("Volgorde wijzigen") }, leadingIcon = { Icon(Icons.Filled.Reorder, contentDescription = null) }, enabled = shown.size > 1, onClick = {
+                                DropdownMenuItem(text = { Text(tr("Volgorde wijzigen", "Change order")) }, leadingIcon = { Icon(Icons.Filled.Reorder, contentDescription = null) }, enabled = shown.size > 1, onClick = {
                                     menu = false
                                     searching = false
                                     query = ""
                                     mode = Mode.REORDER
                                 })
                                 HorizontalDivider()
-                                DropdownMenuItem(text = { Text("Selecteren") }, leadingIcon = { Icon(Icons.Filled.Checklist, contentDescription = null) }, enabled = shown.isNotEmpty(), onClick = { menu = false; mode = Mode.SELECT })
-                                DropdownMenuItem(text = { Text("Groepen") }, leadingIcon = { Icon(Icons.Filled.Folder, contentDescription = null) }, onClick = { menu = false; actions.groups() })
+                                DropdownMenuItem(text = { Text(tr("Selecteren", "Select")) }, leadingIcon = { Icon(Icons.Filled.Checklist, contentDescription = null) }, enabled = shown.isNotEmpty(), onClick = { menu = false; mode = Mode.SELECT })
+                                DropdownMenuItem(text = { Text(tr("Groepen", "Groups")) }, leadingIcon = { Icon(Icons.Filled.Folder, contentDescription = null) }, onClick = { menu = false; actions.groups() })
                                 val inTrash = vault.trashed.size
-                                DropdownMenuItem(text = { Text(if (inTrash > 0) "Prullenbak ($inTrash)" else "Prullenbak") }, leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null) }, onClick = { menu = false; actions.trashScreen() })
-                                DropdownMenuItem(text = { Text("Instellingen") }, leadingIcon = { Icon(Icons.Filled.Settings, contentDescription = null) }, onClick = { menu = false; actions.settings() })
+                                DropdownMenuItem(text = { Text(if (inTrash > 0) tr("Prullenbak ($inTrash)", "Trash ($inTrash)") else tr("Prullenbak", "Trash")) }, leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null) }, onClick = { menu = false; actions.trashScreen() })
+                                DropdownMenuItem(text = { Text(tr("Instellingen", "Settings")) }, leadingIcon = { Icon(Icons.Filled.Settings, contentDescription = null) }, onClick = { menu = false; actions.settings() })
                             }
                         }
                     }
@@ -280,7 +281,7 @@ fun ListScreen(state: AuthViewModel.UiState, actions: ListActions, openTab: Stri
                     OutlinedTextField(
                         value = query,
                         onValueChange = { query = it },
-                        label = { Text("Zoeken in alle codes") },
+                        label = { Text(tr("Zoeken in alle codes", "Search all codes")) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp).focusRequester(focus)
                     )
@@ -292,26 +293,26 @@ fun ListScreen(state: AuthViewModel.UiState, actions: ListActions, openTab: Stri
                     ) {
                         Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
                             Text(client.name, color = NVictColors.Title, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text("Klant ${client.id} · ${if (shown.size == 1) "1 code" else "${shown.size} codes"}", color = NVictColors.TextSecondary, fontSize = 12.sp)
+                            Text(tr("Klant ${client.id} · ${if (shown.size == 1) "1 code" else "${shown.size} codes"}", "Client ${client.id} · ${if (shown.size == 1) "1 code" else "${shown.size} codes"}"), color = NVictColors.TextSecondary, fontSize = 12.sp)
                         }
-                        TextButton(onClick = actions.clearClient) { Text("Alle codes") }
+                        TextButton(onClick = actions.clearClient) { Text(tr("Alle codes", "All codes")) }
                     }
                 } else if (groups.isNotEmpty()) {
                     Row(Modifier.fillMaxWidth().background(NVictColors.Header).horizontalScroll(rememberScrollState())) {
-                        GroupTab("Alle", vault.visible.size, tab == TAB_ALL, NVictColors.Purple) { onTab(TAB_ALL) }
+                        GroupTab(tr("Alle", "All"), vault.visible.size, tab == TAB_ALL, NVictColors.Purple) { onTab(TAB_ALL) }
                         groups.forEach { g ->
                             GroupTab(g.name, vault.inGroup(g.id).size, tab == g.id, groupColor(g) ?: NVictColors.Purple) { onTab(g.id) }
                         }
-                        if (ungrouped.isNotEmpty()) GroupTab("Zonder groep", ungrouped.size, tab == TAB_NONE, NVictColors.Purple) { onTab(TAB_NONE) }
+                        if (ungrouped.isNotEmpty()) GroupTab(tr("Zonder groep", "No group"), ungrouped.size, tab == TAB_NONE, NVictColors.Purple) { onTab(TAB_NONE) }
                     }
                 }
 
                 if (mode == Mode.NORMAL && !searching) {
                     if (state.clockOffset != 0L) {
                         Notice(
-                            text = "De klok van je telefoon loopt ${abs(state.clockOffset)} seconden " +
-                                (if (state.clockOffset > 0) "achter" else "voor") +
-                                " op je eigen server. Codes kunnen daardoor geweigerd worden. Zet de tijd van je telefoon op automatisch.",
+                            text = tr("De klok van je telefoon loopt ${abs(state.clockOffset)} seconden ", "The clock of your phone is ${abs(state.clockOffset)} seconds ") +
+                                (if (state.clockOffset > 0) tr("achter", "behind") else tr("voor", "ahead of")) +
+                                tr(" op je eigen server. Codes kunnen daardoor geweigerd worden. Zet de tijd van je telefoon op automatisch.", " your own server. Codes may be refused because of that. Set the time of your phone to automatic."),
                             warn = true
                         )
                     }
@@ -319,12 +320,12 @@ fun ListScreen(state: AuthViewModel.UiState, actions: ListActions, openTab: Stri
                     if (missing > 0 && !hideBackupHint) {
                         Notice(
                             text = when {
-                                state.backedUp == null -> "Je hebt nog geen back-upbestand gemaakt."
-                                missing == 1 -> "1 code staat nog niet in een back-upbestand."
-                                else -> "$missing codes staan nog niet in een back-upbestand."
+                                state.backedUp == null -> tr("Je hebt nog geen back-upbestand gemaakt.", "You have not made a backup file yet.")
+                                missing == 1 -> tr("1 code staat nog niet in een back-upbestand.", "1 code is not in a backup file yet.")
+                                else -> tr("$missing codes staan nog niet in een back-upbestand.", "$missing codes are not in a backup file yet.")
                             },
                             warn = false,
-                            action = "Back-up maken",
+                            action = tr("Back-up maken", "Make backup"),
                             onAction = actions.settings,
                             onLater = { hideBackupHint = true }
                         )
@@ -335,10 +336,10 @@ fun ListScreen(state: AuthViewModel.UiState, actions: ListActions, openTab: Stri
                     Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
                         Text(
                             when {
-                                searching && query.isNotBlank() -> "Niets gevonden"
-                                client != null -> "Nog geen codes bij deze klant.\nTik op + om er een toe te voegen, of koppel een bestaande code via Bewerken › Klant."
-                                vault.visible.isEmpty() -> "Nog geen codes.\nTik op + om er een toe te voegen."
-                                else -> "Geen codes in deze groep"
+                                searching && query.isNotBlank() -> tr("Niets gevonden", "Nothing found")
+                                client != null -> tr("Nog geen codes bij deze klant.\nTik op + om er een toe te voegen, of koppel een bestaande code via Bewerken › Klant.", "No codes for this client yet.\nTap + to add one, or link an existing code through Edit › Client.")
+                                vault.visible.isEmpty() -> tr("Nog geen codes.\nTik op + om er een toe te voegen.", "No codes yet.\nTap + to add one.")
+                                else -> tr("Geen codes in deze groep", "No codes in this group")
                             },
                             color = NVictColors.TextSecondary,
                             textAlign = TextAlign.Center
@@ -391,24 +392,24 @@ fun ListScreen(state: AuthViewModel.UiState, actions: ListActions, openTab: Stri
                 containerColor = NVictColors.Cyan,
                 contentColor = NVictColors.OnAccent,
                 modifier = Modifier.align(Alignment.BottomEnd).padding(20.dp)
-            ) { Icon(Icons.Filled.Add, contentDescription = "Code toevoegen") }
+            ) { Icon(Icons.Filled.Add, contentDescription = tr("Code toevoegen", "Add code")) }
         }
     }
 
     if (adding) {
         AlertDialog(
             onDismissRequest = { adding = false },
-            title = { Text("Code toevoegen") },
+            title = { Text(tr("Code toevoegen", "Add code")) },
             text = {
                 Column {
-                    AddOption("QR-code scannen", "Met de camera") { adding = false; actions.scan() }
-                    AddOption("QR-code uit een afbeelding", "Een schermafbeelding of foto uit je galerij") { adding = false; actions.scanImage() }
-                    AddOption("Handmatig invoeren", "De sleutel overtypen of plakken") { adding = false; actions.manual() }
-                    AddOption("Importeren uit bestand", "Een back-up van NVict Auth of een tekstbestand met otpauth-regels") { adding = false; actions.importFile() }
+                    AddOption(tr("QR-code scannen", "Scan QR code"), tr("Met de camera", "With the camera")) { adding = false; actions.scan() }
+                    AddOption(tr("QR-code uit een afbeelding", "QR code from an image"), tr("Een schermafbeelding of foto uit je galerij", "A screenshot or photo from your gallery")) { adding = false; actions.scanImage() }
+                    AddOption(tr("Handmatig invoeren", "Enter by hand"), tr("De sleutel overtypen of plakken", "Type or paste the key")) { adding = false; actions.manual() }
+                    AddOption(tr("Importeren uit bestand", "Import from file"), tr("Een back-up van NVict Auth of een tekstbestand met otpauth-regels", "A backup of NVict Auth or a text file with otpauth lines")) { adding = false; actions.importFile() }
                 }
             },
             confirmButton = {},
-            dismissButton = { TextButton(onClick = { adding = false }) { Text("Annuleren") } }
+            dismissButton = { TextButton(onClick = { adding = false }) { Text(tr("Annuleren", "Cancel")) } }
         )
     }
 
@@ -436,15 +437,15 @@ fun ListScreen(state: AuthViewModel.UiState, actions: ListActions, openTab: Stri
             title = { Text(entry.title) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Image(bitmap.asImageBitmap(), contentDescription = "QR-code", modifier = Modifier.size(240.dp).clip(RoundedCornerShape(8.dp)))
+                    Image(bitmap.asImageBitmap(), contentDescription = tr("QR-code", "QR code"), modifier = Modifier.size(240.dp).clip(RoundedCornerShape(8.dp)))
                     Text(
-                        "Scan deze code met het andere toestel of de andere app. Wie deze code scant kan dezelfde inlogcodes maken: " +
-                            "laat hem aan niemand zien.",
+                        tr("Scan deze code met het andere toestel of de andere app. Wie deze code scant kan dezelfde inlogcodes maken: ", "Scan this code with the other device or the other app. Whoever scans this code can make the same login codes: ") +
+                            tr("laat hem aan niemand zien.", "do not show it to anyone."),
                         color = NVictColors.TextSecondary, fontSize = 13.sp
                     )
                 }
             },
-            confirmButton = { TextButton(onClick = { showQr = null }) { Text("Sluiten") } }
+            confirmButton = { TextButton(onClick = { showQr = null }) { Text(tr("Sluiten", "Close")) } }
         )
     }
 
@@ -457,8 +458,8 @@ fun ListScreen(state: AuthViewModel.UiState, actions: ListActions, openTab: Stri
                     Text(entry.note, color = NVictColors.Text, modifier = Modifier.verticalScroll(rememberScrollState()))
                 }
             },
-            confirmButton = { TextButton(onClick = { showNote = null }) { Text("Sluiten") } },
-            dismissButton = { TextButton(onClick = { showNote = null; actions.copy(entry.note) }) { Text("Kopiëren") } }
+            confirmButton = { TextButton(onClick = { showNote = null }) { Text(tr("Sluiten", "Close")) } },
+            dismissButton = { TextButton(onClick = { showNote = null; actions.copy(entry.note) }) { Text(tr("Kopiëren", "Copy")) } }
         )
     }
 }
@@ -476,7 +477,7 @@ private fun Notice(text: String, warn: Boolean, action: String? = null, onAction
         Text(text, color = NVictColors.Text, fontSize = 13.sp, modifier = Modifier.padding(end = 8.dp))
         if (action != null) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                if (onLater != null) TextButton(onClick = onLater) { Text("Later", color = NVictColors.TextSecondary) }
+                if (onLater != null) TextButton(onClick = onLater) { Text(tr("Later", "Later"), color = NVictColors.TextSecondary) }
                 TextButton(onClick = onAction) { Text(action) }
             }
         }
@@ -516,21 +517,21 @@ private fun AddOption(title: String, text: String, onClick: () -> Unit) {
 fun GroupPickDialog(groups: List<Group>, current: String?, onPick: (String) -> Unit, onNewGroup: (String) -> String, onCancel: () -> Unit) {
     var naming by remember { mutableStateOf(false) }
     if (naming) {
-        NameDialog("Nieuwe groep", "", "Toevoegen", onConfirm = { name -> onPick(onNewGroup(name)) }, onCancel = { naming = false })
+        NameDialog(tr("Nieuwe groep", "New group"), "", tr("Toevoegen", "Add"), onConfirm = { name -> onPick(onNewGroup(name)) }, onCancel = { naming = false })
         return
     }
     AlertDialog(
         onDismissRequest = onCancel,
-        title = { Text("Naar groep") },
+        title = { Text(tr("Naar groep", "To group")) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                PickRow("Geen groep", current != null && groups.none { it.id == current }) { onPick("") }
+                PickRow(tr("Geen groep", "No group"), current != null && groups.none { it.id == current }) { onPick("") }
                 groups.forEach { g -> PickRow(g.name, g.id == current, dot = groupColor(g)) { onPick(g.id) } }
-                PickRow("Nieuwe groep…", false, NVictColors.Cyan) { naming = true }
+                PickRow(tr("Nieuwe groep…", "New group…"), false, NVictColors.Cyan) { naming = true }
             }
         },
         confirmButton = {},
-        dismissButton = { TextButton(onClick = onCancel) { Text("Annuleren") } }
+        dismissButton = { TextButton(onClick = onCancel) { Text(tr("Annuleren", "Cancel")) } }
     )
 }
 
@@ -591,8 +592,8 @@ private fun SwipeEntry(
                         .padding(horizontal = 20.dp),
                     contentAlignment = if (toEdit) Alignment.CenterEnd else Alignment.CenterStart
                 ) {
-                    if (toEdit) Text("Bewerken", color = NVictColors.OnAccent, fontWeight = FontWeight.SemiBold)
-                    if (toMove) Text("Naar groep", color = Color.White, fontWeight = FontWeight.SemiBold)
+                    if (toEdit) Text(tr("Bewerken", "Edit"), color = NVictColors.OnAccent, fontWeight = FontWeight.SemiBold)
+                    if (toMove) Text(tr("Naar groep", "To group"), color = Color.White, fontWeight = FontWeight.SemiBold)
                 }
             }
         ) {
@@ -603,20 +604,20 @@ private fun SwipeEntry(
             )
         }
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-            DropdownMenuItem(text = { Text("Bewerken") }, leadingIcon = { Icon(Icons.Filled.Edit, contentDescription = null) }, onClick = { menu = false; onEdit() })
+            DropdownMenuItem(text = { Text(tr("Bewerken", "Edit")) }, leadingIcon = { Icon(Icons.Filled.Edit, contentDescription = null) }, onClick = { menu = false; onEdit() })
             DropdownMenuItem(
-                text = { Text(if (entry.favorite) "Losmaken" else "Bovenaan vastzetten") },
+                text = { Text(if (entry.favorite) tr("Losmaken", "Unpin") else tr("Bovenaan vastzetten", "Pin to the top")) },
                 leadingIcon = { Icon(Icons.Filled.PushPin, contentDescription = null) }, onClick = { menu = false; onFavorite() }
             )
-            DropdownMenuItem(text = { Text("Naar groep") }, leadingIcon = { Icon(Icons.Filled.Folder, contentDescription = null) }, onClick = { menu = false; onMove() })
+            DropdownMenuItem(text = { Text(tr("Naar groep", "To group")) }, leadingIcon = { Icon(Icons.Filled.Folder, contentDescription = null) }, onClick = { menu = false; onMove() })
             if (entry.note.isNotBlank()) {
-                DropdownMenuItem(text = { Text("Notitie tonen") }, leadingIcon = { Icon(Icons.Filled.Description, contentDescription = null) }, onClick = { menu = false; onNote() })
+                DropdownMenuItem(text = { Text(tr("Notitie tonen", "Show note")) }, leadingIcon = { Icon(Icons.Filled.Description, contentDescription = null) }, onClick = { menu = false; onNote() })
             }
-            DropdownMenuItem(text = { Text("QR-code tonen") }, leadingIcon = { Icon(Icons.Filled.QrCode, contentDescription = null) }, onClick = { menu = false; onQr() })
-            DropdownMenuItem(text = { Text("Selecteren") }, leadingIcon = { Icon(Icons.Filled.Checklist, contentDescription = null) }, onClick = { menu = false; onSelect() })
-            DropdownMenuItem(text = { Text("Volgorde wijzigen") }, leadingIcon = { Icon(Icons.Filled.Reorder, contentDescription = null) }, onClick = { menu = false; onReorder() })
+            DropdownMenuItem(text = { Text(tr("QR-code tonen", "Show QR code")) }, leadingIcon = { Icon(Icons.Filled.QrCode, contentDescription = null) }, onClick = { menu = false; onQr() })
+            DropdownMenuItem(text = { Text(tr("Selecteren", "Select")) }, leadingIcon = { Icon(Icons.Filled.Checklist, contentDescription = null) }, onClick = { menu = false; onSelect() })
+            DropdownMenuItem(text = { Text(tr("Volgorde wijzigen", "Change order")) }, leadingIcon = { Icon(Icons.Filled.Reorder, contentDescription = null) }, onClick = { menu = false; onReorder() })
             DropdownMenuItem(
-                text = { Text("Verwijderen", color = NVictColors.Overdue) },
+                text = { Text(tr("Verwijderen", "Delete"), color = NVictColors.Overdue) },
                 leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null, tint = NVictColors.Overdue) }, onClick = { menu = false; onTrash() }
             )
         }
@@ -663,7 +664,7 @@ private fun EntryCard(
                     overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false)
                 )
                 if (entry.favorite) {
-                    Icon(Icons.Filled.Star, contentDescription = "Vastgezet", tint = StarYellow, modifier = Modifier.padding(start = 4.dp).size(14.dp))
+                    Icon(Icons.Filled.Star, contentDescription = tr("Vastgezet", "Pinned"), tint = StarYellow, modifier = Modifier.padding(start = 4.dp).size(14.dp))
                 }
             }
             if (entry.issuer.isNotBlank() && entry.account.isNotBlank()) {
@@ -687,7 +688,7 @@ private fun EntryCard(
                 maxLines = 1
             )
             if (next.isNotEmpty()) {
-                Text("straks ${Totp.spaced(next)}", color = NVictColors.TextSecondary, fontFamily = FontFamily.Monospace, fontSize = 11.sp, maxLines = 1)
+                Text(tr("straks ${Totp.spaced(next)}", "next ${Totp.spaced(next)}"), color = NVictColors.TextSecondary, fontFamily = FontFamily.Monospace, fontSize = 11.sp, maxLines = 1)
             }
         }
         GapW(10.dp)
@@ -761,13 +762,13 @@ private fun ReorderList(initial: List<Entry>, onSave: (List<String>) -> Unit, on
         }
     }
 
-    AppHeader("Volgorde wijzigen", onBack = onCancel) {
+    AppHeader(tr("Volgorde wijzigen", "Change order"), onBack = onCancel) {
         IconButton(onClick = { onSave(items.map { it.id }) }) {
-            Icon(Icons.Filled.Check, contentDescription = "Opslaan", tint = NVictColors.Cyan)
+            Icon(Icons.Filled.Check, contentDescription = tr("Opslaan", "Save"), tint = NVictColors.Cyan)
         }
     }
     Text(
-        "Sleep aan de streepjes rechts, houd een regel even vast om hem te verslepen, of gebruik de pijltjes. Tik op het vinkje om op te slaan.",
+        tr("Sleep aan de streepjes rechts, houd een regel even vast om hem te verslepen, of gebruik de pijltjes. Tik op het vinkje om op te slaan.", "Drag the handle on the right, hold a row for a moment to drag it, or use the arrows. Tap the check mark to save."),
         color = NVictColors.TextSecondary, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
     )
     Column(Modifier.fillMaxSize().onSizeChanged { viewport = it.height }.verticalScroll(scroll).padding(horizontal = 12.dp).padding(bottom = 32.dp)) {
@@ -814,20 +815,20 @@ private fun ReorderList(initial: List<Entry>, onSave: (List<String>) -> Unit, on
                         }
                         if (entry.favorite) Icon(Icons.Filled.Star, contentDescription = null, tint = StarYellow, modifier = Modifier.size(14.dp))
                         IconButton(onClick = { move(entry.id, -1) }, enabled = index > 0, modifier = Modifier.size(36.dp)) {
-                            Icon(Icons.Filled.KeyboardArrowUp, contentDescription = "Omhoog")
+                            Icon(Icons.Filled.KeyboardArrowUp, contentDescription = tr("Omhoog", "Up"))
                         }
                         IconButton(onClick = { move(entry.id, 1) }, enabled = index < items.lastIndex, modifier = Modifier.size(36.dp)) {
-                            Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "Omlaag")
+                            Icon(Icons.Filled.KeyboardArrowDown, contentDescription = tr("Omlaag", "Down"))
                         }
                         Box(Modifier.size(width = 52.dp, height = rowHeight), contentAlignment = Alignment.Center) {
-                            Icon(Icons.Filled.Menu, contentDescription = "Verslepen", tint = if (active) NVictColors.Cyan else NVictColors.TextSecondary)
+                            Icon(Icons.Filled.Menu, contentDescription = tr("Verslepen", "Drag"), tint = if (active) NVictColors.Cyan else NVictColors.TextSecondary)
                         }
                     }
                 }
             }
         }
         Text(
-            "Vastgezette codes blijven in de lijst altijd bovenaan staan.",
+            tr("Vastgezette codes blijven in de lijst altijd bovenaan staan.", "Pinned codes always stay at the top of the list."),
             color = NVictColors.TextMuted, fontSize = 12.sp, modifier = Modifier.padding(top = 10.dp, start = 4.dp)
         )
     }

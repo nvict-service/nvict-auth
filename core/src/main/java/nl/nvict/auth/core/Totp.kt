@@ -24,7 +24,7 @@ object Base32 {
         var bits = 0
         for (c in normalize(text)) {
             val value = ALPHABET.indexOf(c)
-            require(value >= 0) { "Ongeldig teken in de sleutel: $c" }
+            require(value >= 0) { tr("Ongeldig teken in de sleutel: $c", "Invalid character in the key: $c") }
             buffer = (buffer shl 5) or value
             bits += 5
             if (bits >= 8) {
@@ -88,7 +88,7 @@ object Totp {
     }
 
     fun hotp(secret: ByteArray, counter: Long, digits: Int = 6, algorithm: Algorithm = Algorithm.SHA1): String {
-        require(secret.isNotEmpty()) { "Lege sleutel" }
+        require(secret.isNotEmpty()) { tr("Lege sleutel", "Empty key") }
         val mac = Mac.getInstance(algorithm.mac)
         mac.init(SecretKeySpec(secret, algorithm.mac))
         val hash = mac.doFinal(ByteBuffer.allocate(8).putLong(counter).array())

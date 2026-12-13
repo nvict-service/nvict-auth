@@ -1,5 +1,6 @@
 package nl.nvict.auth.ui
 
+import nl.nvict.auth.core.tr
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -53,8 +54,8 @@ fun SetupScreen(busy: Boolean, error: String?, onCreate: (code: String, withBio:
     var second by rememberSaveable { mutableStateOf("") }
     var withBio by rememberSaveable { mutableStateOf(true) }
     val problem = when {
-        first.isNotEmpty() && first.length < MIN_CODE_LENGTH -> "Minstens $MIN_CODE_LENGTH tekens"
-        second.isNotEmpty() && first != second -> "De twee codes zijn niet gelijk"
+        first.isNotEmpty() && first.length < MIN_CODE_LENGTH -> tr("Minstens $MIN_CODE_LENGTH tekens", "At least $MIN_CODE_LENGTH characters")
+        second.isNotEmpty() && first != second -> tr("De twee codes zijn niet gelijk", "The two codes are not the same")
         else -> error
     }
     val ready = first.length >= MIN_CODE_LENGTH && first == second && !busy
@@ -67,22 +68,22 @@ fun SetupScreen(busy: Boolean, error: String?, onCreate: (code: String, withBio:
         Gap(24.dp)
         Column(Modifier.widthIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(
-                "Kies een code voor je kluis. Die heb je nodig als de vingerafdruk niet werkt, na het wijzigen " +
-                    "van de vingerafdrukken op je toestel en om de code later te wijzigen.",
+                tr("Kies een code voor je kluis. Die heb je nodig als de vingerafdruk niet werkt, na het wijzigen ", "Choose a code for your vault. You need it when the fingerprint does not work, after the fingerprints ") +
+                    tr("van de vingerafdrukken op je toestel en om de code later te wijzigen.", "on your device change and to change the code later."),
                 color = NVictColors.TextSecondary, fontSize = 14.sp
             )
-            SecretField(first, { first = it }, "Code (cijfers of tekst)", enabled = !busy)
-            SecretField(second, { second = it }, "Code nog een keer", enabled = !busy)
+            SecretField(first, { first = it }, tr("Code (cijfers of tekst)", "Code (digits or text)"), enabled = !busy)
+            SecretField(second, { second = it }, tr("Code nog een keer", "Code once more"), enabled = !busy)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(checked = withBio, onCheckedChange = { withBio = it }, enabled = !busy)
-                Text("Openen met vingerafdruk", color = NVictColors.Text)
+                Text(tr("Openen met vingerafdruk", "Open with fingerprint"), color = NVictColors.Text)
             }
             if (problem != null) Text(problem, color = NVictColors.Overdue, fontSize = 13.sp)
             Button(onClick = { onCreate(first, withBio) }, enabled = ready, modifier = Modifier.fillMaxWidth()) {
-                Text(if (busy) "Kluis wordt gemaakt…" else "Kluis maken")
+                Text(if (busy) tr("Kluis wordt gemaakt…", "Creating the vault…") else tr("Kluis maken", "Create vault"))
             }
             Text(
-                "Let op: er is geen herstel. Zonder deze code en zonder back-up zijn je codes niet terug te halen.",
+                tr("Let op: er is geen herstel. Zonder deze code en zonder back-up zijn je codes niet terug te halen.", "Note: there is no recovery. Without this code and without a backup your codes cannot be brought back."),
                 color = NVictColors.TextMuted, fontSize = 13.sp
             )
         }
@@ -111,12 +112,12 @@ fun LockScreen(
         Gap(64.dp)
         Brand()
         Gap(8.dp)
-        Text("Vergrendeld", color = NVictColors.TextSecondary, fontSize = 14.sp)
+        Text(tr("Vergrendeld", "Locked"), color = NVictColors.TextSecondary, fontSize = 14.sp)
         Gap(28.dp)
         Column(Modifier.widthIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (bioEnabled) {
                 Button(onClick = onBio, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
-                    Text("Openen met vingerafdruk")
+                    Text(tr("Openen met vingerafdruk", "Open with fingerprint"))
                 }
             }
             if (showCode) {
@@ -132,10 +133,10 @@ fun LockScreen(
                     modifier = Modifier.fillMaxWidth()
                 )
                 Button(onClick = { onCode(code) }, enabled = code.isNotEmpty() && !busy, modifier = Modifier.fillMaxWidth()) {
-                    Text(if (busy) "Bezig met openen…" else "Openen met code")
+                    Text(if (busy) tr("Bezig met openen…", "Opening…") else tr("Openen met code", "Open with code"))
                 }
             } else {
-                OutlinedButton(onClick = { showCode = true }, modifier = Modifier.fillMaxWidth()) { Text("Code gebruiken") }
+                OutlinedButton(onClick = { showCode = true }, modifier = Modifier.fillMaxWidth()) { Text(tr("Code gebruiken", "Use code")) }
             }
             if (error != null) {
                 Text(error, color = NVictColors.Overdue, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())

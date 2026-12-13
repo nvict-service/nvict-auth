@@ -41,7 +41,7 @@ data class Entry(
     val deleted: Boolean = false
 ) {
     /** Naam in de lijst: de dienst, anders het account. */
-    val title: String get() = issuer.ifBlank { account }.ifBlank { "Naamloos" }
+    val title: String get() = issuer.ifBlank { account }.ifBlank { tr("Naamloos", "Untitled") }
 
     fun codeAt(timeMillis: Long): String =
         try {
@@ -301,9 +301,9 @@ object VaultJson {
     }.toString()
 
     fun decode(text: String): Vault {
-        val root = json.parseToJsonElement(text) as? JsonObject ?: throw VaultException("Onleesbare kluis")
+        val root = json.parseToJsonElement(text) as? JsonObject ?: throw VaultException(tr("Onleesbare kluis", "Unreadable vault"))
         val version = root.int("version", 1)
-        if (version > VERSION) throw VaultException("Deze kluis is van een nieuwere versie van NVict Auth; werk de app bij.")
+        if (version > VERSION) throw VaultException(tr("Deze kluis is van een nieuwere versie van NVict Auth; werk de app bij.", "This vault is from a newer version of NVict Auth; update the app."))
         return Vault(
             entries = root.list("entries").map { e ->
                 Entry(

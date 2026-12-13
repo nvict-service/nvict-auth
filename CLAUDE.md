@@ -248,8 +248,15 @@ Doel: NVict Auth ook op nvict.nl, Google Play en de Microsoft Store, bruikbaar z
   `:desktop:createDistributable`), `msix/AppxManifest.xml`, `msix/identity.properties` (naam is een gok),
   `msix/Assets` (gemaakt uit `desktop/icon.png`). Indienen: `msix/STORE_INDIENEN.md`.
 - **Niet getest:** update zoeken/installeren (het bestand staat nog niet op de website), het MSIX-pakket, de AAB in Play.
-- **Nog te doen:** Engels naast Nederlands zoals NVict Pass (`T("nl", "en")`; alle teksten staan nu vast in het
-  Nederlands), productpagina op nvict.nl, schermafbeeldingen en teksten voor de winkels.
+- **Engels naast Nederlands (v1.0.15):** `core/Lang.kt`: `tr("Nederlands", "English")`; Nederlands als het toestel
+  op Nederlands staat, anders Engels (zoals `T` in NVict Pass; hier `tr`, omdat `T` botst met typeparameters).
+  **Elke tekst die de gebruiker ziet gaat door `tr(...)`**, ook foutmeldingen in `:core`; een zin die over meer
+  regels is opgeknipt heeft per stuk een eigen `tr`, dus elk Engels stuk moet op dezelfde plek aansluiten (spatie
+  aan het eind). Niet vertalen: sleutels, bestandsnamen, de labels van `SyncKeys` (anders past de koppelcode niet
+  meer). Geen `const val` met een `tr`. De privacyverklaring, de disclaimer en de winkelteksten zijn alleen Nederlands.
+  De Engelse teksten zijn door niemand nagelezen en niet op een toestel bekeken (lange woorden kunnen afbreken).
+- **Nog te doen:** productpagina op nvict.nl, schermafbeeldingen en teksten voor de winkels, Engelse versie van de
+  privacyverklaring (Google Play en de Store vragen die als de app in het Engels wordt aangeboden).
 
 ## Plan
 

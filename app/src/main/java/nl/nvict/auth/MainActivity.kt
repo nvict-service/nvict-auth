@@ -1,5 +1,6 @@
 package nl.nvict.auth
 
+import nl.nvict.auth.core.tr
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -87,7 +88,7 @@ class MainActivity : FragmentActivity() {
             }.isSuccess
             if (kept) result?.invoke(uri.toString())
             else {
-                vm.message("Deze map is niet te gebruiken voor de automatische back-up; kies een andere map")
+                vm.message(tr("Deze map is niet te gebruiken voor de automatische back-up; kies een andere map", "This folder cannot be used for the automatic backup; choose another folder"))
                 result?.invoke(null)
             }
         }
@@ -159,7 +160,7 @@ class MainActivity : FragmentActivity() {
                 } catch (e: ActivityNotFoundException) {
                     externalOpen = false
                     folderResult = null
-                    vm.message("Dit toestel heeft geen mappenkiezer")
+                    vm.message(tr("Dit toestel heeft geen mappenkiezer", "This device has no folder picker"))
                 }
             },
             pickImage = { result ->
@@ -175,11 +176,11 @@ class MainActivity : FragmentActivity() {
                 } catch (e: ActivityNotFoundException) {
                     externalOpen = false
                     clientResult = null
-                    vm.message("IDP lite is niet gevonden op dit toestel, of nog niet bijgewerkt naar de versie met de klantkiezer")
+                    vm.message(tr("IDP lite is niet gevonden op dit toestel, of nog niet bijgewerkt naar de versie met de klantkiezer", "IDP lite was not found on this device, or has not been updated to the version with the client picker"))
                 } catch (e: SecurityException) {
                     externalOpen = false
                     clientResult = null
-                    vm.message("IDP lite laat de klantkiezer niet openen")
+                    vm.message(tr("IDP lite laat de klantkiezer niet openen", "IDP lite does not let the client picker open"))
                 }
             },
             copyCode = ::copyCode,
@@ -277,23 +278,23 @@ class MainActivity : FragmentActivity() {
             BiometricPrompt(this, ContextCompat.getMainExecutor(this), callback)
                 .authenticate(info, BiometricPrompt.CryptoObject(cipher))
         } catch (e: Exception) {
-            vm.message("De vingerafdruk is nu niet te gebruiken")
+            vm.message(tr("De vingerafdruk is nu niet te gebruiken", "The fingerprint cannot be used right now"))
         }
     }
 
     private fun bioUnlock() {
         val cipher = vm.bioUnlockCipher() ?: return
-        prompt("NVict Auth openen", "Code gebruiken", cipher) { vm.unlockWithBio(it) }
+        prompt(tr("NVict Auth openen", "Open NVict Auth"), tr("Code gebruiken", "Use code"), cipher) { vm.unlockWithBio(it) }
     }
 
     private fun bioEnable() {
         val available = BiometricManager.from(this).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG)
         if (available != BiometricManager.BIOMETRIC_SUCCESS) {
-            vm.message("Stel eerst een vingerafdruk in bij de instellingen van je telefoon")
+            vm.message(tr("Stel eerst een vingerafdruk in bij de instellingen van je telefoon", "First set up a fingerprint in the settings of your phone"))
             return
         }
         val cipher = vm.bioEnableCipher() ?: return
-        prompt("Vingerafdruk aanzetten", "Annuleren", cipher) { vm.enableBio(it) }
+        prompt(tr("Vingerafdruk aanzetten", "Turn on fingerprint"), tr("Annuleren", "Cancel"), cipher) { vm.enableBio(it) }
     }
 
     // ---- QR-code en klembord ----
@@ -302,7 +303,7 @@ class MainActivity : FragmentActivity() {
         externalOpen = true
         val options = ScanOptions()
             .setDesiredBarcodeFormats(ScanOptions.QR_CODE)
-            .setPrompt("Richt de camera op de QR-code")
+            .setPrompt(tr("Richt de camera op de QR-code", "Point the camera at the QR code"))
             .setBeepEnabled(false)
             .setBarcodeImageEnabled(false)
             .setOrientationLocked(true)
@@ -310,7 +311,7 @@ class MainActivity : FragmentActivity() {
             qrScanner.launch(options)
         } catch (e: Exception) {
             externalOpen = false
-            vm.message("De camera is niet te openen. Voer de sleutel handmatig in.")
+            vm.message(tr("De camera is niet te openen. Voer de sleutel handmatig in.", "The camera cannot be opened. Enter the key by hand."))
         }
     }
 
@@ -323,6 +324,6 @@ class MainActivity : FragmentActivity() {
         val seconds = vm.state.value.clipSeconds
         if (seconds > 0) handler.postDelayed(clearClipboard, seconds * 1000L)
         // Vanaf Android 13 laat het systeem zelf zien dat er iets gekopieerd is
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) vm.message("Code gekopieerd")
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) vm.message(tr("Code gekopieerd", "Code copied"))
     }
 }

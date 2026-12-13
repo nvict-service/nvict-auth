@@ -46,7 +46,7 @@ object VaultCrypto {
 
     /** Gooit [GeneralSecurityException] bij een verkeerde sleutel of beschadigde inhoud. */
     fun open(key: ByteArray, sealed: ByteArray): ByteArray {
-        if (sealed.size <= NONCE_BYTES) throw GeneralSecurityException("Te kort")
+        if (sealed.size <= NONCE_BYTES) throw GeneralSecurityException(tr("Te kort", "Too short"))
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(TAG_BITS, sealed, 0, NONCE_BYTES))
         return cipher.doFinal(sealed, NONCE_BYTES, sealed.size - NONCE_BYTES)
@@ -56,7 +56,7 @@ object VaultCrypto {
     internal fun unb64(text: String): ByteArray = Base64.getDecoder().decode(text)
 }
 
-class WrongCodeException : Exception("De code klopt niet.")
+class WrongCodeException : Exception(tr("De code klopt niet.", "The code is not correct."))
 
 /**
  * Het kluisbestand op het toestel. De inhoud ([data]) is versleuteld met een willekeurige kluissleutel.
@@ -185,7 +185,7 @@ data class VaultFile(
         try {
             VaultJson.decode(String(VaultCrypto.open(key, data), Charsets.UTF_8))
         } catch (e: GeneralSecurityException) {
-            throw VaultException("De kluis is niet te openen (beschadigd of verkeerde sleutel).")
+            throw VaultException(tr("De kluis is niet te openen (beschadigd of verkeerde sleutel).", "The vault cannot be opened (damaged or wrong key)."))
         }
 
     fun write(key: ByteArray, vault: Vault): VaultFile =
@@ -232,9 +232,9 @@ data class VaultFile(
         }
 
         fun fromJson(text: String): VaultFile {
-            val o = VaultJson.parse(text) ?: throw VaultException("Het kluisbestand is onleesbaar.")
-            if (o.str("type") != "vault") throw VaultException("Dit is geen kluisbestand van NVict Auth.")
-            if (o.int("version", 1) > VERSION) throw VaultException("Deze kluis is van een nieuwere versie van NVict Auth; werk de app bij.")
+            val o = VaultJson.parse(text) ?: throw VaultException(tr("Het kluisbestand is onleesbaar.", "The vault file cannot be read."))
+            if (o.str("type") != "vault") throw VaultException(tr("Dit is geen kluisbestand van NVict Auth.", "This is not a vault file of NVict Auth."))
+            if (o.int("version", 1) > VERSION) throw VaultException(tr("Deze kluis is van een nieuwere versie van NVict Auth; werk de app bij.", "This vault is from a newer version of NVict Auth; update the app."))
             try {
                 val bioIv = o.str("bioIv")
                 val byBio = o.str("byBio")
@@ -248,7 +248,7 @@ data class VaultFile(
                     settings = o.str("settings").takeIf { it.isNotEmpty() }?.let { VaultCrypto.unb64(it) }
                 )
             } catch (e: IllegalArgumentException) {
-                throw VaultException("Het kluisbestand is beschadigd.")
+                throw VaultException(tr("Het kluisbestand is beschadigd.", "The vault file is damaged."))
             }
         }
     }
@@ -280,16 +280,16 @@ object Backup {
 
     /** Gooit [WrongCodeException] bij een verkeerd wachtwoord. Duurt even (PBKDF2). */
     fun restore(text: String, password: CharArray): Vault {
-        val o = VaultJson.parse(text.trim()) ?: throw VaultException("Dit is geen back-up van NVict Auth.")
-        if (o.str("type") != "backup") throw VaultException("Dit is geen back-up van NVict Auth.")
-        if (o.int("version", 1) > VERSION) throw VaultException("Deze back-up is van een nieuwere versie van NVict Auth; werk de app bij.")
+        val o = VaultJson.parse(text.trim()) ?: throw VaultException(tr("Dit is geen back-up van NVict Auth.", "This is not a backup of NVict Auth."))
+        if (o.str("type") != "backup") throw VaultException(tr("Dit is geen back-up van NVict Auth.", "This is not a backup of NVict Auth."))
+        if (o.int("version", 1) > VERSION) throw VaultException(tr("Deze back-up is van een nieuwere versie van NVict Auth; werk de app bij.", "This backup is from a newer version of NVict Auth; update the app."))
         val salt: ByteArray
         val data: ByteArray
         try {
             salt = VaultCrypto.unb64(o.str("salt"))
             data = VaultCrypto.unb64(o.str("data"))
         } catch (e: IllegalArgumentException) {
-            throw VaultException("De back-up is beschadigd.")
+            throw VaultException(tr("De back-up is beschadigd.", "The backup is damaged."))
         }
         val key = VaultCrypto.deriveKey(password, salt, o.int("iterations", VaultCrypto.ITERATIONS))
         val plain = try {

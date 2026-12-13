@@ -1,5 +1,6 @@
 package nl.nvict.auth.ui
 
+import nl.nvict.auth.core.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -61,9 +62,9 @@ fun GroupsScreen(
     val groups = vault.visibleGroups
 
     Column(Modifier.fillMaxSize()) {
-        AppHeader("Groepen", onBack = onBack) {
+        AppHeader(tr("Groepen", "Groups"), onBack = onBack) {
             IconButton(onClick = { adding = true }) {
-                Icon(Icons.Filled.Add, contentDescription = "Groep toevoegen", tint = NVictColors.Cyan)
+                Icon(Icons.Filled.Add, contentDescription = tr("Groep toevoegen", "Add group"), tint = NVictColors.Cyan)
             }
         }
         Column(
@@ -72,11 +73,11 @@ fun GroupsScreen(
         ) {
             if (groups.isEmpty()) {
                 Text(
-                    "Nog geen groepen. Met groepen verdeel je je codes over tabbladen, bijvoorbeeld Privé, Zakelijk en Klanten.",
+                    tr("Nog geen groepen. Met groepen verdeel je je codes over tabbladen, bijvoorbeeld Privé, Zakelijk en Klanten.", "No groups yet. Groups divide your codes over tabs, for example Private, Business and Clients."),
                     color = NVictColors.TextSecondary,
                     modifier = Modifier.padding(12.dp)
                 )
-                TextButton(onClick = { adding = true }) { Text("Groep toevoegen") }
+                TextButton(onClick = { adding = true }) { Text(tr("Groep toevoegen", "Add group")) }
             }
             groups.forEachIndexed { index, group ->
                 AppCard {
@@ -89,19 +90,19 @@ fun GroupsScreen(
                         Column(Modifier.weight(1f)) {
                             Text(group.name, color = NVictColors.Text)
                             val count = vault.inGroup(group.id).size
-                            Text(if (count == 1) "1 code" else "$count codes", color = NVictColors.TextMuted, fontSize = 12.sp)
+                            Text(if (count == 1) tr("1 code", "1 code") else "$count codes", color = NVictColors.TextMuted, fontSize = 12.sp)
                         }
                         IconButton(onClick = { onMove(group, true) }, enabled = index > 0) {
-                            Icon(Icons.Filled.KeyboardArrowUp, contentDescription = "Omhoog")
+                            Icon(Icons.Filled.KeyboardArrowUp, contentDescription = tr("Omhoog", "Up"))
                         }
                         IconButton(onClick = { onMove(group, false) }, enabled = index < groups.size - 1) {
-                            Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "Omlaag")
+                            Icon(Icons.Filled.KeyboardArrowDown, contentDescription = tr("Omlaag", "Down"))
                         }
                         IconButton(onClick = { renaming = group }) {
-                            Icon(Icons.Filled.Edit, contentDescription = "Naam wijzigen", tint = NVictColors.TextSecondary)
+                            Icon(Icons.Filled.Edit, contentDescription = tr("Naam wijzigen", "Rename"), tint = NVictColors.TextSecondary)
                         }
                         IconButton(onClick = { deleting = group }) {
-                            Icon(Icons.Filled.Delete, contentDescription = "Verwijderen", tint = NVictColors.TextSecondary)
+                            Icon(Icons.Filled.Delete, contentDescription = tr("Verwijderen", "Delete"), tint = NVictColors.TextSecondary)
                         }
                     }
                 }
@@ -110,15 +111,15 @@ fun GroupsScreen(
     }
 
     if (adding) {
-        NameDialog("Nieuwe groep", "", "Toevoegen", onConfirm = { name -> adding = false; onSave(Group(name = name)) }, onCancel = { adding = false })
+        NameDialog(tr("Nieuwe groep", "New group"), "", tr("Toevoegen", "Add"), onConfirm = { name -> adding = false; onSave(Group(name = name)) }, onCancel = { adding = false })
     }
     renaming?.let { group ->
-        NameDialog("Naam wijzigen", group.name, "Opslaan", onConfirm = { name -> renaming = null; onSave(group.copy(name = name)) }, onCancel = { renaming = null })
+        NameDialog(tr("Naam wijzigen", "Rename"), group.name, tr("Opslaan", "Save"), onConfirm = { name -> renaming = null; onSave(group.copy(name = name)) }, onCancel = { renaming = null })
     }
     coloring?.let { group ->
         AlertDialog(
             onDismissRequest = { coloring = null },
-            title = { Text("Kleur van ${group.name}") },
+            title = { Text(tr("Kleur van ${group.name}", "Colour of ${group.name}")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     GROUP_COLORS.chunked(5).forEach { row ->
@@ -132,21 +133,21 @@ fun GroupsScreen(
                             }
                         }
                     }
-                    TextButton(onClick = { coloring = null; onSave(group.copy(color = 0)) }) { Text("Geen kleur") }
+                    TextButton(onClick = { coloring = null; onSave(group.copy(color = 0)) }) { Text(tr("Geen kleur", "No colour")) }
                 }
             },
             confirmButton = {},
-            dismissButton = { TextButton(onClick = { coloring = null }) { Text("Annuleren") } }
+            dismissButton = { TextButton(onClick = { coloring = null }) { Text(tr("Annuleren", "Cancel")) } }
         )
     }
 
     deleting?.let { group ->
         AlertDialog(
             onDismissRequest = { deleting = null },
-            title = { Text("Groep verwijderen?") },
-            text = { Text("De groep \"${group.name}\" verdwijnt. De codes erin blijven bestaan en staan daarna onder \"Zonder groep\".") },
-            confirmButton = { TextButton(onClick = { deleting = null; onDelete(group) }) { Text("Verwijderen", color = NVictColors.Overdue) } },
-            dismissButton = { TextButton(onClick = { deleting = null }) { Text("Annuleren") } }
+            title = { Text(tr("Groep verwijderen?", "Delete group?")) },
+            text = { Text(tr("De groep \"${group.name}\" verdwijnt. De codes erin blijven bestaan en staan daarna onder \"Zonder groep\".", "The group \"${group.name}\" disappears. The codes in it stay and are then listed under \"No group\".")) },
+            confirmButton = { TextButton(onClick = { deleting = null; onDelete(group) }) { Text(tr("Verwijderen", "Delete"), color = NVictColors.Overdue) } },
+            dismissButton = { TextButton(onClick = { deleting = null }) { Text(tr("Annuleren", "Cancel")) } }
         )
     }
 }

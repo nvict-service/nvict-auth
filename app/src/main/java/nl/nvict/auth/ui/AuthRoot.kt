@@ -1,5 +1,6 @@
 package nl.nvict.auth.ui
 
+import nl.nvict.auth.core.tr
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -198,9 +199,9 @@ private fun OpenRoot(vm: AuthViewModel, state: AuthViewModel.UiState, host: Host
 
     if (state.backupToRestore != null) {
         PasswordDialog(
-            title = "Back-up terugzetten",
-            text = "Vul het wachtwoord van dit back-upbestand in. Wat al in de kluis staat blijft staan.",
-            confirm = "Terugzetten",
+            title = tr("Back-up terugzetten", "Restore backup"),
+            text = tr("Vul het wachtwoord van dit back-upbestand in. Wat al in de kluis staat blijft staan.", "Enter the password of this backup file. What is already in the vault stays."),
+            confirm = tr("Terugzetten", "Restore"),
             repeat = false,
             busy = state.busy,
             onConfirm = vm::restoreBackup,

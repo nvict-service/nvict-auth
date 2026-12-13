@@ -1,5 +1,6 @@
 package nl.nvict.auth.desktop
 
+import nl.nvict.auth.core.tr
 import com.sun.jna.Native
 import com.sun.jna.Pointer
 import com.sun.jna.ptr.IntByReference
@@ -38,7 +39,7 @@ object Updates {
     }
 
     private fun open(url: String): HttpURLConnection {
-        if (!VersionCheck.trusted(url)) throw IllegalStateException("het adres is niet van www.nvict.nl")
+        if (!VersionCheck.trusted(url)) throw IllegalStateException(tr("het adres is niet van www.nvict.nl", "the address is not from www.nvict.nl"))
         val connection = URL(url).openConnection() as HttpURLConnection
         connection.connectTimeout = 6000
         connection.readTimeout = 15000
@@ -66,7 +67,7 @@ object Updates {
         val digest = MessageDigest.getInstance("SHA-256")
         val connection = open(latest.url)
         try {
-            if (connection.responseCode != 200) throw IllegalStateException("de download is niet gevonden (${connection.responseCode})")
+            if (connection.responseCode != 200) throw IllegalStateException(tr("de download is niet gevonden (${connection.responseCode})", "the download was not found (${connection.responseCode})"))
             var total = 0L
             connection.inputStream.use { input ->
                 file.outputStream().use { output ->
@@ -75,7 +76,7 @@ object Updates {
                         val n = input.read(buffer)
                         if (n < 0) break
                         total += n
-                        if (total > MAX_BYTES) throw IllegalStateException("de download is te groot")
+                        if (total > MAX_BYTES) throw IllegalStateException(tr("de download is te groot", "the download is too large"))
                         digest.update(buffer, 0, n)
                         output.write(buffer, 0, n)
                     }
@@ -90,7 +91,7 @@ object Updates {
         val sum = digest.digest().joinToString("") { "%02x".format(it) }
         if (sum != latest.sha256) {
             file.delete()
-            throw IllegalStateException("de controlesom van de download klopt niet; de download is verwijderd")
+            throw IllegalStateException(tr("de controlesom van de download klopt niet; de download is verwijderd", "the checksum of the download is wrong; the download was removed"))
         }
         return file
     }

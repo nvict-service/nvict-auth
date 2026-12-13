@@ -41,18 +41,18 @@ data class Appearance(
         const val DYNAMIC = "dynamic"
 
         val ACCENTS = listOf(
-            Accent("blue", "Blauw", 0xFF10A2DD, 0xFF10A2DD),
+            Accent("blue", tr("Blauw", "Blue"), 0xFF10A2DD, 0xFF10A2DD),
             Accent("indigo", "Indigo", 0xFF4755C9, 0xFF8490F2),
-            Accent("purple", "Paars", 0xFF8559A5, 0xFFA77FC6),
-            Accent("pink", "Roze", 0xFFC2407E, 0xFFF277AD),
-            Accent("red", "Rood", 0xFFD13438, 0xFFFF6B6E),
-            Accent("orange", "Oranje", 0xFFD2690A, 0xFFF28C28),
-            Accent("yellow", "Geel", 0xFFA67800, 0xFFF2C230),
-            Accent("green", "Groen", 0xFF23884C, 0xFF3CBF72),
-            Accent("teal", "Zeegroen", 0xFF0F8A80, 0xFF2CC4B6),
-            Accent("brown", "Bruin", 0xFF8A5A3C, 0xFFC08F6E),
-            Accent("graphite", "Grafiet", 0xFF5F6B7A, 0xFF9AA6B4),
-            Accent("mono", "Zwart-wit", 0xFF2B2B2B, 0xFFE6E6E6)
+            Accent("purple", tr("Paars", "Purple"), 0xFF8559A5, 0xFFA77FC6),
+            Accent("pink", tr("Roze", "Pink"), 0xFFC2407E, 0xFFF277AD),
+            Accent("red", tr("Rood", "Red"), 0xFFD13438, 0xFFFF6B6E),
+            Accent("orange", tr("Oranje", "Orange"), 0xFFD2690A, 0xFFF28C28),
+            Accent("yellow", tr("Geel", "Yellow"), 0xFFA67800, 0xFFF2C230),
+            Accent("green", tr("Groen", "Green"), 0xFF23884C, 0xFF3CBF72),
+            Accent("teal", tr("Zeegroen", "Teal"), 0xFF0F8A80, 0xFF2CC4B6),
+            Accent("brown", tr("Bruin", "Brown"), 0xFF8A5A3C, 0xFFC08F6E),
+            Accent("graphite", tr("Grafiet", "Graphite"), 0xFF5F6B7A, 0xFF9AA6B4),
+            Accent("mono", tr("Zwart-wit", "Black and white"), 0xFF2B2B2B, 0xFFE6E6E6)
         )
 
         /** Relatieve helderheid (WCAG) van een ARGB-kleur, 0 = zwart, 1 = wit. */
@@ -67,17 +67,17 @@ data class Appearance(
         fun accent(key: String): Accent = ACCENTS.firstOrNull { it.key == key } ?: ACCENTS.first()
 
         val THEMES = listOf(
-            Option("system", "Zoals het toestel"),
-            Option("light", "Licht"),
-            Option("dark", "Donker"),
-            Option("black", "Echt zwart", "Donker met een zwarte achtergrond; zuinig op OLED-schermen")
+            Option("system", tr("Zoals het toestel", "Same as the device")),
+            Option("light", tr("Licht", "Light")),
+            Option("dark", tr("Donker", "Dark")),
+            Option("black", tr("Echt zwart", "True black"), tr("Donker met een zwarte achtergrond; zuinig op OLED-schermen", "Dark with a black background; saves power on OLED screens"))
         )
 
         val TEXT_SIZES = listOf(
-            Option("small", "Klein"),
-            Option("normal", "Normaal"),
-            Option("large", "Groot"),
-            Option("xlarge", "Extra groot")
+            Option("small", tr("Klein", "Small")),
+            Option("normal", tr("Normaal", "Normal")),
+            Option("large", tr("Groot", "Large")),
+            Option("xlarge", tr("Extra groot", "Extra large"))
         )
 
         fun themeLabel(key: String): String = (THEMES.firstOrNull { it.key == key } ?: THEMES.first()).label

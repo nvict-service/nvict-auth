@@ -1,5 +1,6 @@
 package nl.nvict.auth.ui
 
+import nl.nvict.auth.core.tr
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -74,31 +75,31 @@ fun SettingsScreen(
     val sync = state.sync
 
     Column(Modifier.fillMaxSize()) {
-        AppHeader("Instellingen", onBack = onBack)
+        AppHeader(tr("Instellingen", "Settings"), onBack = onBack)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 32.dp)) {
 
-            SectionTitle("Beveiliging")
+            SectionTitle(tr("Beveiliging", "Security"))
             AppCard {
                 Column {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Openen met vingerafdruk", color = NVictColors.Text, modifier = Modifier.weight(1f))
-                        InfoButton("Openen met vingerafdruk", "Staat dit uit, dan open je de kluis alleen met de code. De code blijft altijd werken als reserve.")
+                        Text(tr("Openen met vingerafdruk", "Open with fingerprint"), color = NVictColors.Text, modifier = Modifier.weight(1f))
+                        InfoButton(tr("Openen met vingerafdruk", "Open with fingerprint"), tr("Staat dit uit, dan open je de kluis alleen met de code. De code blijft altijd werken als reserve.", "If this is off, you only open the vault with the code. The code always keeps working as a fallback."))
                         Switch(checked = state.bioEnabled, onCheckedChange = { if (it) onBioOn() else onBioOff() })
                     }
                     Line()
-                    LinkRow("Code wijzigen") { changingCode = true }
+                    LinkRow(tr("Code wijzigen", "Change code")) { changingCode = true }
                     Line()
                     ChoiceRow(
-                        "Vergrendelen", state.lockDelay,
-                        listOf(0 to "Zodra de app sluit", 60 to "Na 1 minuut", 300 to "Na 5 minuten"),
+                        tr("Vergrendelen", "Lock"), state.lockDelay,
+                        listOf(0 to tr("Zodra de app sluit", "As soon as the app closes"), 60 to tr("Na 1 minuut", "After 1 minute"), 300 to tr("Na 5 minuten", "After 5 minutes")),
                         onLockDelay
                     )
                     Line()
                     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Kluis wissen na ${AuthViewModel.WIPE_AFTER_CODES} foute codes", color = NVictColors.Text, modifier = Modifier.weight(1f))
+                        Text(tr("Kluis wissen na ${AuthViewModel.WIPE_AFTER_CODES} foute codes", "Wipe vault after ${AuthViewModel.WIPE_AFTER_CODES} wrong codes"), color = NVictColors.Text, modifier = Modifier.weight(1f))
                         InfoButton(
-                            "Kluis wissen na foute codes",
-                            "Wist alleen de kluis op dit toestel; wat gesynchroniseerd is blijft bestaan. Kan daarom alleen aan als synchroniseren is ingesteld."
+                            tr("Kluis wissen na foute codes", "Wipe vault after wrong codes"),
+                            tr("Wist alleen de kluis op dit toestel; wat gesynchroniseerd is blijft bestaan. Kan daarom alleen aan als synchroniseren is ingesteld.", "Only wipes the vault on this device; what has been synced stays. That is why it can only be turned on when sync is set up.")
                         )
                         Switch(
                             checked = state.wipeAfter > 0,
@@ -108,115 +109,115 @@ fun SettingsScreen(
                     }
                     Line()
                     ChoiceRow(
-                        "Gekopieerde code wissen", state.clipSeconds,
-                        listOf(30 to "Na 30 seconden", 60 to "Na 1 minuut", 0 to "Niet"),
+                        tr("Gekopieerde code wissen", "Clear copied code"), state.clipSeconds,
+                        listOf(30 to tr("Na 30 seconden", "After 30 seconds"), 60 to tr("Na 1 minuut", "After 1 minute"), 0 to tr("Niet", "Never")),
                         onClipSeconds
                     )
                 }
             }
 
             SectionTitle(
-                "Synchroniseren",
-                "Dezelfde codes op je telefoon en pc.\n\nVia een map: kies een map die op al je toestellen wordt bijgehouden, " +
-                    "bijvoorbeeld van OneDrive, Google Drive of Synology Drive, en een wachtwoord. NVict Auth zet daar één versleuteld " +
-                    "bestand in; zonder het wachtwoord is het niet te lezen. Op je andere toestel kies je dezelfde map en hetzelfde " +
-                    "wachtwoord.\n\nEigen server: voor wie de server van NVict Auth op een eigen NAS heeft staan. Werkt alleen op je " +
-                    "thuisnetwerk of via VPN.\n\nOnderweg werken je codes gewoon; wijzigingen gaan mee zodra de map of de server " +
-                    "weer bereikbaar is."
+                tr("Synchroniseren", "Sync"),
+                tr("Dezelfde codes op je telefoon en pc.\n\nVia een map: kies een map die op al je toestellen wordt bijgehouden, ", "The same codes on your phone and PC.\n\nThrough a folder: choose a folder that is kept up to date on all your devices, ") +
+                    tr("bijvoorbeeld van OneDrive, Google Drive of Synology Drive, en een wachtwoord. NVict Auth zet daar één versleuteld ", "for example from OneDrive, Google Drive or Synology Drive, and a password. NVict Auth puts one encrypted ") +
+                    tr("bestand in; zonder het wachtwoord is het niet te lezen. Op je andere toestel kies je dezelfde map en hetzelfde ", "file there; without the password it cannot be read. On your other device you choose the same folder and the same ") +
+                    tr("wachtwoord.\n\nEigen server: voor wie de server van NVict Auth op een eigen NAS heeft staan. Werkt alleen op je ", "password.\n\nOwn server: for those who run the NVict Auth server on their own NAS. Only works on your ") +
+                    tr("thuisnetwerk of via VPN.\n\nOnderweg werken je codes gewoon; wijzigingen gaan mee zodra de map of de server ", "home network or through VPN.\n\nOn the road your codes simply work; changes are synced as soon as the folder or the server ") +
+                    tr("weer bereikbaar is.", "can be reached again.")
             )
             AppCard {
                 Column {
                     if (sync.configured) {
                         Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-                            Text(if (sync.folder.isNotEmpty()) "Via de map ${sync.folder}" else "Eigen server ${sync.url}", color = NVictColors.Text)
+                            Text(if (sync.folder.isNotEmpty()) tr("Via de map ${sync.folder}", "Through the folder ${sync.folder}") else tr("Eigen server ${sync.url}", "Own server ${sync.url}"), color = NVictColors.Text)
                             if (sync.status.isNotEmpty()) {
                                 Text(
-                                    if (sync.busy) "Bezig met synchroniseren…" else sync.status,
+                                    if (sync.busy) tr("Bezig met synchroniseren…", "Syncing…") else sync.status,
                                     color = if (sync.problem) NVictColors.Overdue else NVictColors.TextMuted, fontSize = 12.sp
                                 )
                             }
                         }
                         Line()
-                        LinkRow("Nu synchroniseren") { onSyncNow() }
+                        LinkRow(tr("Nu synchroniseren", "Sync now")) { onSyncNow() }
                         if (sync.folder.isEmpty()) {
                             Line()
-                            LinkRow("Koppelcode tonen") { showPairCode = true }
+                            LinkRow(tr("Koppelcode tonen", "Show pairing code")) { showPairCode = true }
                         }
                         Line()
-                        LinkRow("Synchronisatie uitzetten") { syncOff = true }
+                        LinkRow(tr("Synchronisatie uitzetten", "Turn sync off")) { syncOff = true }
                     } else {
-                        LinkRow("Via een map", "OneDrive, Google Drive, Synology Drive of een andere map") {
+                        LinkRow(tr("Via een map", "Through a folder"), tr("OneDrive, Google Drive, Synology Drive of een andere map", "OneDrive, Google Drive, Synology Drive or another folder")) {
                             onPickBackupFolder { picked -> if (picked != null) syncFolder = picked }
                         }
                         if (sync.status.isNotEmpty() && sync.problem && !syncSetup) {
                             Text(sync.status, color = NVictColors.Overdue, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp))
                         }
                         Line()
-                        LinkRow("Eigen server (geavanceerd)") { syncSetup = true }
+                        LinkRow(tr("Eigen server (geavanceerd)", "Own server (advanced)")) { syncSetup = true }
                     }
                 }
             }
 
             SectionTitle(
                 "Back-up",
-                "Een back-up is een versleuteld bestand met een eigen wachtwoord. Bewaar hem buiten je telefoon. " +
-                    "Zonder back-up ben je bij een kapotte of verloren telefoon al je codes kwijt.\n\n" +
-                    "Automatische back-up: kies één keer een map en een wachtwoord; daarna maakt de app na elke wijziging zelf een back-up " +
-                    "(één bestand per dag, de laatste 10 blijven bewaard).\n\n" +
-                    "Terugzetten of importeren kan met een back-up van NVict Auth of een tekstbestand met otpauth-regels."
+                tr("Een back-up is een versleuteld bestand met een eigen wachtwoord. Bewaar hem buiten je telefoon. ", "A backup is an encrypted file with its own password. Keep it somewhere other than your phone. ") +
+                    tr("Zonder back-up ben je bij een kapotte of verloren telefoon al je codes kwijt.\n\n", "Without a backup you lose all your codes when your phone breaks or gets lost.\n\n") +
+                    tr("Automatische back-up: kies één keer een map en een wachtwoord; daarna maakt de app na elke wijziging zelf een back-up ", "Automatic backup: choose a folder and a password once; after that the app makes a backup itself after every change ") +
+                    tr("(één bestand per dag, de laatste 10 blijven bewaard).\n\n", "(one file per day, the last 10 are kept).\n\n") +
+                    tr("Terugzetten of importeren kan met een back-up van NVict Auth of een tekstbestand met otpauth-regels.", "You can restore or import a backup of NVict Auth or a text file with otpauth lines.")
             )
             AppCard {
                 Column {
                     LinkRow(
-                        "Back-up maken",
+                        tr("Back-up maken", "Make backup"),
                         when {
                             state.vault.visible.isEmpty() -> null
-                            state.backedUp == null -> "Nog geen back-upbestand gemaakt"
-                            state.notBackedUp == 0 -> "Alle codes staan in je laatste back-upbestand"
-                            state.notBackedUp == 1 -> "1 code staat nog niet in een back-upbestand"
-                            else -> "${state.notBackedUp} codes staan nog niet in een back-upbestand"
+                            state.backedUp == null -> tr("Nog geen back-upbestand gemaakt", "No backup file made yet")
+                            state.notBackedUp == 0 -> tr("Alle codes staan in je laatste back-upbestand", "All codes are in your last backup file")
+                            state.notBackedUp == 1 -> tr("1 code staat nog niet in een back-upbestand", "1 code is not in a backup file yet")
+                            else -> tr("${state.notBackedUp} codes staan nog niet in een back-upbestand", "${state.notBackedUp} codes are not in a backup file yet")
                         }
                     ) { exporting = true }
                     Line()
                     if (auto.enabled) {
                         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
-                            Text("Automatische back-up staat aan", color = NVictColors.Text)
+                            Text(tr("Automatische back-up staat aan", "Automatic backup is on"), color = NVictColors.Text)
                             Text("Map: ${auto.folder}", color = NVictColors.TextMuted, fontSize = 12.sp)
                             if (auto.status.isNotEmpty()) {
                                 Text(auto.status, color = if (auto.problem) NVictColors.Overdue else NVictColors.TextMuted, fontSize = 12.sp)
                             }
-                            TextButton(onClick = onAutoBackupNow, enabled = !auto.busy) { Text(if (auto.busy) "Bezig…" else "Nu een back-up maken") }
+                            TextButton(onClick = onAutoBackupNow, enabled = !auto.busy) { Text(if (auto.busy) tr("Bezig…", "Busy…") else tr("Nu een back-up maken", "Make a backup now")) }
                             Row {
-                                TextButton(onClick = { onPickBackupFolder { folder -> if (folder != null) backupFolder = folder } }) { Text("Andere map") }
-                                TextButton(onClick = { backupOff = true }) { Text("Uitzetten", color = NVictColors.Overdue) }
+                                TextButton(onClick = { onPickBackupFolder { folder -> if (folder != null) backupFolder = folder } }) { Text(tr("Andere map", "Other folder")) }
+                                TextButton(onClick = { backupOff = true }) { Text(tr("Uitzetten", "Turn off"), color = NVictColors.Overdue) }
                             }
                         }
                     } else {
-                        LinkRow("Automatische back-up instellen") { onPickBackupFolder { folder -> if (folder != null) backupFolder = folder } }
+                        LinkRow(tr("Automatische back-up instellen", "Set up automatic backup")) { onPickBackupFolder { folder -> if (folder != null) backupFolder = folder } }
                     }
                     Line()
-                    LinkRow("Back-up terugzetten of importeren") { onImport() }
+                    LinkRow(tr("Back-up terugzetten of importeren", "Restore or import a backup")) { onImport() }
                 }
             }
             AppearanceSection()
 
             SectionTitle(
-                "Over",
-                "De codes staan versleuteld op dit toestel. De app maakt alleen verbinding met een eigen server op je " +
-                    "thuisnetwerk, en alleen als je dat zelf hebt ingesteld. Er gaat niets naar NVict of naar anderen."
+                tr("Over", "About"),
+                tr("De codes staan versleuteld op dit toestel. De app maakt alleen verbinding met een eigen server op je ", "The codes are stored encrypted on this device. The app only connects to your own server on your ") +
+                    tr("thuisnetwerk, en alleen als je dat zelf hebt ingesteld. Er gaat niets naar NVict of naar anderen.", "home network, and only if you set that up yourself. Nothing goes to NVict or to anyone else.")
             )
             AppCard {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("NVict Auth $version", color = NVictColors.Text)
+                    Text(tr("NVict Auth $version", "NVict Auth $version"), color = NVictColors.Text)
                     val count = state.vault.visible.size
-                    Text(if (count == 1) "1 code in de kluis" else "$count codes in de kluis", color = NVictColors.TextMuted, fontSize = 13.sp)
+                    Text(if (count == 1) tr("1 code in de kluis", "1 code in the vault") else tr("$count codes in de kluis", "$count codes in the vault"), color = NVictColors.TextMuted, fontSize = 13.sp)
                 }
             }
             // De teksten staan op de website; ze openen in de browser (de app zelf gaat niet het internet op)
             val links = LocalUriHandler.current
             AppCard(Modifier.padding(top = 8.dp)) {
                 Column {
-                    LinkRow("Privacyverklaring") { runCatching { links.openUri(LEGAL_URL + "privacy.html") } }
+                    LinkRow(tr("Privacyverklaring", "Privacy statement")) { runCatching { links.openUri(LEGAL_URL + "privacy.html") } }
                     Line()
                     LinkRow("Disclaimer") { runCatching { links.openUri(LEGAL_URL + "disclaimer.html") } }
                 }
@@ -235,17 +236,17 @@ fun SettingsScreen(
     if (confirmWipe) {
         AlertDialog(
             onDismissRequest = { confirmWipe = false },
-            title = { Text("Kluis wissen na foute codes?") },
+            title = { Text(tr("Kluis wissen na foute codes?", "Wipe vault after wrong codes?")) },
             text = {
                 Text(
-                    "Na ${AuthViewModel.WIPE_AFTER_CODES} foute codes achter elkaar wordt de kluis op dit toestel gewist. Wat gesynchroniseerd is blijft " +
-                        "bestaan, maar is alleen terug te halen met het wachtwoord van de map of de koppelcode van je eigen server. " +
-                        "Noteer dat dus ergens buiten je telefoon, of zorg dat er een tweede toestel meedoet. Zonder dat en zonder " +
-                        "back-upbestand ben je na het wissen alles kwijt."
+                    tr("Na ${AuthViewModel.WIPE_AFTER_CODES} foute codes achter elkaar wordt de kluis op dit toestel gewist. Wat gesynchroniseerd is blijft ", "After ${AuthViewModel.WIPE_AFTER_CODES} wrong codes in a row the vault on this device is wiped. What has been synced ") +
+                        tr("bestaan, maar is alleen terug te halen met het wachtwoord van de map of de koppelcode van je eigen server. ", "stays, but can only be brought back with the password of the folder or the pairing code of your own server. ") +
+                        tr("Noteer dat dus ergens buiten je telefoon, of zorg dat er een tweede toestel meedoet. Zonder dat en zonder ", "So write that down somewhere other than your phone, or make sure a second device takes part. Without that and without ") +
+                        tr("back-upbestand ben je na het wissen alles kwijt.", "a backup file you lose everything after the wipe.")
                 )
             },
-            confirmButton = { TextButton(onClick = { confirmWipe = false; onWipeAfter(AuthViewModel.WIPE_AFTER_CODES) }) { Text("Aanzetten", color = NVictColors.Overdue) } },
-            dismissButton = { TextButton(onClick = { confirmWipe = false }) { Text("Annuleren") } }
+            confirmButton = { TextButton(onClick = { confirmWipe = false; onWipeAfter(AuthViewModel.WIPE_AFTER_CODES) }) { Text(tr("Aanzetten", "Turn on"), color = NVictColors.Overdue) } },
+            dismissButton = { TextButton(onClick = { confirmWipe = false }) { Text(tr("Annuleren", "Cancel")) } }
         )
     }
 
@@ -260,40 +261,40 @@ fun SettingsScreen(
     if (showPairCode) {
         AlertDialog(
             onDismissRequest = { showPairCode = false },
-            title = { Text("Koppelcode") },
+            title = { Text(tr("Koppelcode", "Pairing code")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     SelectionContainer {
                         Text(SyncKeys.format(sync.code), color = NVictColors.Cyan, fontFamily = FontFamily.Monospace, fontSize = 18.sp)
                     }
                     Text(
-                        "Vul deze code in op het andere toestel, samen met het adres van de server. Wie deze code heeft én bij " +
-                            "je server kan, kan je codes lezen: deel hem met niemand.",
+                        tr("Vul deze code in op het andere toestel, samen met het adres van de server. Wie deze code heeft én bij ", "Enter this code on the other device, together with the address of the server. Whoever has this code and can reach ") +
+                            tr("je server kan, kan je codes lezen: deel hem met niemand.", "your server can read your codes: do not share it with anyone."),
                         color = NVictColors.TextSecondary, fontSize = 13.sp
                     )
                 }
             },
-            confirmButton = { TextButton(onClick = { showPairCode = false }) { Text("Sluiten") } }
+            confirmButton = { TextButton(onClick = { showPairCode = false }) { Text(tr("Sluiten", "Close")) } }
         )
     }
 
     if (syncOff) {
         AlertDialog(
             onDismissRequest = { syncOff = false },
-            title = { Text("Synchronisatie uitzetten?") },
-            text = { Text("Dit toestel synchroniseert dan niet meer. De codes blijven op dit toestel staan, en ook in de map of op de server en op je andere toestellen.") },
-            confirmButton = { TextButton(onClick = { syncOff = false; onSyncOff() }) { Text("Uitzetten", color = NVictColors.Overdue) } },
-            dismissButton = { TextButton(onClick = { syncOff = false }) { Text("Annuleren") } }
+            title = { Text(tr("Synchronisatie uitzetten?", "Turn sync off?")) },
+            text = { Text(tr("Dit toestel synchroniseert dan niet meer. De codes blijven op dit toestel staan, en ook in de map of op de server en op je andere toestellen.", "This device will no longer sync. The codes stay on this device, and also in the folder or on the server and on your other devices.")) },
+            confirmButton = { TextButton(onClick = { syncOff = false; onSyncOff() }) { Text(tr("Uitzetten", "Turn off"), color = NVictColors.Overdue) } },
+            dismissButton = { TextButton(onClick = { syncOff = false }) { Text(tr("Annuleren", "Cancel")) } }
         )
     }
 
     syncFolder?.let { folder ->
         PasswordDialog(
-            title = "Synchroniseren via een map",
-            text = "Kies het wachtwoord voor het bestand in deze map, of vul het wachtwoord in dat je op je andere toestel al " +
-                "koos. Je hebt het op elk toestel één keer nodig; daarna onthoudt de app het versleuteld in de kluis. Bewaar het " +
-                "goed: zonder dit wachtwoord is het bestand niet te lezen.",
-            confirm = "Instellen",
+            title = tr("Synchroniseren via een map", "Sync through a folder"),
+            text = tr("Kies het wachtwoord voor het bestand in deze map, of vul het wachtwoord in dat je op je andere toestel al ", "Choose the password for the file in this folder, or enter the password you already chose on your other ") +
+                tr("koos. Je hebt het op elk toestel één keer nodig; daarna onthoudt de app het versleuteld in de kluis. Bewaar het ", "device. You need it once on every device; after that the app remembers it encrypted in the vault. Keep it ") +
+                tr("goed: zonder dit wachtwoord is het bestand niet te lezen.", "safe: without this password the file cannot be read."),
+            confirm = tr("Instellen", "Set up"),
             repeat = true,
             busy = false,
             minLength = 8,
@@ -304,11 +305,11 @@ fun SettingsScreen(
 
     backupFolder?.let { folder ->
         PasswordDialog(
-            title = "Automatische back-up",
-            text = "Kies het wachtwoord voor de automatische back-ups. Je hebt het nodig om een back-up terug te zetten, dus " +
-                "bewaar het goed. De app onthoudt het versleuteld in de kluis en vraagt er niet meer om. Er komt één bestand " +
-                "per dag met wijzigingen; de laatste 10 blijven bewaard.",
-            confirm = "Aanzetten",
+            title = tr("Automatische back-up", "Automatic backup"),
+            text = tr("Kies het wachtwoord voor de automatische back-ups. Je hebt het nodig om een back-up terug te zetten, dus ", "Choose the password for the automatic backups. You need it to restore a backup, so ") +
+                tr("bewaar het goed. De app onthoudt het versleuteld in de kluis en vraagt er niet meer om. Er komt één bestand ", "keep it safe. The app remembers it encrypted in the vault and does not ask for it again. There is one file ") +
+                tr("per dag met wijzigingen; de laatste 10 blijven bewaard.", "per day with changes; the last 10 are kept."),
+            confirm = tr("Aanzetten", "Turn on"),
             repeat = true,
             busy = false,
             minLength = 8,
@@ -320,19 +321,19 @@ fun SettingsScreen(
     if (backupOff) {
         AlertDialog(
             onDismissRequest = { backupOff = false },
-            title = { Text("Automatische back-up uitzetten?") },
-            text = { Text("Er worden geen nieuwe back-ups meer gemaakt. De bestanden die er al staan blijven staan.") },
-            confirmButton = { TextButton(onClick = { backupOff = false; onAutoBackupOff() }) { Text("Uitzetten", color = NVictColors.Overdue) } },
-            dismissButton = { TextButton(onClick = { backupOff = false }) { Text("Annuleren") } }
+            title = { Text(tr("Automatische back-up uitzetten?", "Turn automatic backup off?")) },
+            text = { Text(tr("Er worden geen nieuwe back-ups meer gemaakt. De bestanden die er al staan blijven staan.", "No new backups will be made. The files that are already there stay.")) },
+            confirmButton = { TextButton(onClick = { backupOff = false; onAutoBackupOff() }) { Text(tr("Uitzetten", "Turn off"), color = NVictColors.Overdue) } },
+            dismissButton = { TextButton(onClick = { backupOff = false }) { Text(tr("Annuleren", "Cancel")) } }
         )
     }
 
     if (exporting) {
         PasswordDialog(
-            title = "Back-up maken",
-            text = "Kies een wachtwoord voor dit back-upbestand. Je hebt het nodig om de back-up terug te zetten; " +
-                "het mag hetzelfde zijn als je code, maar een langer wachtwoord is veiliger.",
-            confirm = "Verder",
+            title = tr("Back-up maken", "Make backup"),
+            text = tr("Kies een wachtwoord voor dit back-upbestand. Je hebt het nodig om de back-up terug te zetten; ", "Choose a password for this backup file. You need it to restore the backup; ") +
+                tr("het mag hetzelfde zijn als je code, maar een langer wachtwoord is veiliger.", "it may be the same as your code, but a longer password is safer."),
+            confirm = tr("Verder", "Continue"),
             repeat = true,
             busy = false,
             minLength = 8,
@@ -367,25 +368,25 @@ private fun ChangeCodeDialog(busy: Boolean, onConfirm: (old: String, new: String
     // Het resultaat komt als melding onderin; het venster sluit zodra het wijzigen afgelopen is
     LaunchedEffect(busy) { if (sent && !busy) onClose() }
     val problem = when {
-        first.isNotEmpty() && first.length < MIN_CODE_LENGTH -> "Minstens $MIN_CODE_LENGTH tekens"
-        second.isNotEmpty() && first != second -> "De twee nieuwe codes zijn niet gelijk"
+        first.isNotEmpty() && first.length < MIN_CODE_LENGTH -> tr("Minstens $MIN_CODE_LENGTH tekens", "At least $MIN_CODE_LENGTH characters")
+        second.isNotEmpty() && first != second -> tr("De twee nieuwe codes zijn niet gelijk", "The two new codes are not the same")
         else -> null
     }
     val ready = old.isNotEmpty() && first.length >= MIN_CODE_LENGTH && first == second && !busy
     AlertDialog(
         onDismissRequest = { if (!busy) onClose() },
-        title = { Text("Code wijzigen") },
+        title = { Text(tr("Code wijzigen", "Change code")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                SecretField(old, { old = it }, "Huidige code", enabled = !busy)
-                SecretField(first, { first = it }, "Nieuwe code", enabled = !busy)
-                SecretField(second, { second = it }, "Nieuwe code nog een keer", enabled = !busy)
+                SecretField(old, { old = it }, tr("Huidige code", "Current code"), enabled = !busy)
+                SecretField(first, { first = it }, tr("Nieuwe code", "New code"), enabled = !busy)
+                SecretField(second, { second = it }, tr("Nieuwe code nog een keer", "New code once more"), enabled = !busy)
                 if (problem != null) Text(problem, color = NVictColors.Overdue, fontSize = 13.sp)
-                if (busy) Text("Even geduld…", color = NVictColors.TextSecondary, fontSize = 13.sp)
+                if (busy) Text(tr("Even geduld…", "One moment…"), color = NVictColors.TextSecondary, fontSize = 13.sp)
             }
         },
-        confirmButton = { TextButton(onClick = { sent = true; onConfirm(old, first) }, enabled = ready) { Text("Wijzigen") } },
-        dismissButton = { TextButton(onClick = onClose, enabled = !busy) { Text("Annuleren") } }
+        confirmButton = { TextButton(onClick = { sent = true; onConfirm(old, first) }, enabled = ready) { Text(tr("Wijzigen", "Change")) } },
+        dismissButton = { TextButton(onClick = onClose, enabled = !busy) { Text(tr("Annuleren", "Cancel")) } }
     )
 }
 
@@ -400,26 +401,26 @@ private fun SyncSetupDialog(sync: AuthViewModel.SyncUi, onConnect: (address: Str
     val ready = address.isNotBlank() && (first || SyncKeys.isValid(code)) && !sync.busy
     AlertDialog(
         onDismissRequest = { if (!sync.busy) onClose() },
-        title = { Text("Eigen server") },
+        title = { Text(tr("Eigen server", "Own server")) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
-                    value = address, onValueChange = { address = it }, label = { Text("Adres van de server (bijv. 192.168.1.50)") },
+                    value = address, onValueChange = { address = it }, label = { Text(tr("Adres van de server (bijv. 192.168.1.50)", "Address of the server (e.g. 192.168.1.50)")) },
                     singleLine = true, enabled = !sync.busy,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                     modifier = Modifier.fillMaxWidth()
                 )
                 Row(Modifier.fillMaxWidth().clickable(enabled = !sync.busy) { first = true }, verticalAlignment = Alignment.CenterVertically) {
                     RadioButton(selected = first, onClick = { first = true }, enabled = !sync.busy)
-                    Text("Dit is het eerste toestel (nieuwe koppeling)", color = NVictColors.Text)
+                    Text(tr("Dit is het eerste toestel (nieuwe koppeling)", "This is the first device (new pairing)"), color = NVictColors.Text)
                 }
                 Row(Modifier.fillMaxWidth().clickable(enabled = !sync.busy) { first = false }, verticalAlignment = Alignment.CenterVertically) {
                     RadioButton(selected = !first, onClick = { first = false }, enabled = !sync.busy)
-                    Text("Ik heb een koppelcode van een ander toestel", color = NVictColors.Text)
+                    Text(tr("Ik heb een koppelcode van een ander toestel", "I have a pairing code from another device"), color = NVictColors.Text)
                 }
                 if (!first) {
                     OutlinedTextField(
-                        value = code, onValueChange = { code = it }, label = { Text("Koppelcode") },
+                        value = code, onValueChange = { code = it }, label = { Text(tr("Koppelcode", "Pairing code")) },
                         singleLine = true, enabled = !sync.busy,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, capitalization = KeyboardCapitalization.Characters),
                         modifier = Modifier.fillMaxWidth()
@@ -430,7 +431,7 @@ private fun SyncSetupDialog(sync: AuthViewModel.SyncUi, onConnect: (address: Str
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { onConnect(address, if (first) "" else code) }, enabled = ready) { Text("Koppelen") } },
-        dismissButton = { TextButton(onClick = onClose, enabled = !sync.busy) { Text("Annuleren") } }
+        confirmButton = { TextButton(onClick = { onConnect(address, if (first) "" else code) }, enabled = ready) { Text(tr("Koppelen", "Pair")) } },
+        dismissButton = { TextButton(onClick = onClose, enabled = !sync.busy) { Text(tr("Annuleren", "Cancel")) } }
     )
 }

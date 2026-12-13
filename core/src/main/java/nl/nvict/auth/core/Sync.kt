@@ -46,7 +46,7 @@ class SyncKeys private constructor(val auth: ByteArray, val enc: ByteArray) {
 
         fun fromCode(code: String): SyncKeys {
             val secret = normalize(code).toByteArray(Charsets.UTF_8)
-            require(secret.size == CODE_LENGTH) { "Ongeldige koppelcode" }
+            require(secret.size == CODE_LENGTH) { tr("Ongeldige koppelcode", "Invalid pairing code") }
             return SyncKeys(hmac(secret, "nvict-auth sync auth v1"), hmac(secret, "nvict-auth sync enc v1"))
         }
 
@@ -113,12 +113,12 @@ object LocalAddress {
         val addresses = try {
             InetAddress.getAllByName(host.removePrefix("[").removeSuffix("]"))
         } catch (e: IOException) {
-            throw SyncException(SyncException.Kind.UNREACHABLE, "Het adres $host is niet te vinden.")
+            throw SyncException(SyncException.Kind.UNREACHABLE, tr("Het adres $host is niet te vinden.", "The address $host cannot be found."))
         }
         if (addresses.isEmpty() || addresses.any { !isLocal(it) }) {
             throw SyncException(
                 SyncException.Kind.NOT_LOCAL,
-                "$host is geen adres op je thuisnetwerk of via VPN. NVict Auth synchroniseert alleen lokaal."
+                tr("$host is geen adres op je thuisnetwerk of via VPN. NVict Auth synchroniseert alleen lokaal.", "$host is not an address on your home network or VPN. NVict Auth only syncs locally.")
             )
         }
     }
@@ -139,7 +139,7 @@ class HttpTransport(baseUrl: String, private val connectMs: Int = 3000, private 
         val url = try {
             URL(base + path)
         } catch (e: IOException) {
-            throw SyncException(SyncException.Kind.OTHER, "Het adres van de NAS klopt niet.")
+            throw SyncException(SyncException.Kind.OTHER, tr("Het adres van de NAS klopt niet.", "The address of the server is not right."))
         }
         LocalAddress.require(url.host)
         try {
@@ -165,7 +165,7 @@ class HttpTransport(baseUrl: String, private val connectMs: Int = 3000, private 
                 conn.disconnect()
             }
         } catch (e: IOException) {
-            throw SyncException(SyncException.Kind.UNREACHABLE, "De NAS is nu niet bereikbaar.")
+            throw SyncException(SyncException.Kind.UNREACHABLE, tr("De NAS is nu niet bereikbaar.", "The server cannot be reached right now."))
         }
     }
 }
@@ -200,7 +200,7 @@ class SyncClient(
             200 -> Unit
             409 -> throw SyncException(
                 SyncException.Kind.ALREADY_PAIRED,
-                "Deze NAS is al gekoppeld. Vul de koppelcode van je andere toestel in, of verwijder op de NAS het bestand data/auth.key om opnieuw te beginnen."
+                tr("Deze NAS is al gekoppeld. Vul de koppelcode van je andere toestel in, of verwijder op de NAS het bestand data/auth.key om opnieuw te beginnen.", "This server is already paired. Enter the pairing code of your other device, or delete the file data/auth.key on the server to start again.")
             )
             else -> throw unexpected(r)
         }
@@ -249,18 +249,18 @@ class SyncClient(
                 else -> throw failure(put)
             }
         }
-        throw SyncException(SyncException.Kind.OTHER, "Synchroniseren lukt nu niet (een ander toestel is steeds eerder). Probeer het zo opnieuw.")
+        throw SyncException(SyncException.Kind.OTHER, tr("Synchroniseren lukt nu niet (een ander toestel is steeds eerder). Probeer het zo opnieuw.", "Syncing does not work right now (another device keeps getting in first). Try again in a moment."))
     }
 
     private fun open(data: String): Vault =
         try {
             VaultJson.decode(String(VaultCrypto.open(keys.enc, VaultCrypto.unb64(data)), Charsets.UTF_8))
         } catch (e: GeneralSecurityException) {
-            throw SyncException(SyncException.Kind.WRONG_CODE, "De kluis op de NAS is met een andere koppelcode gemaakt.")
+            throw SyncException(SyncException.Kind.WRONG_CODE, tr("De kluis op de NAS is met een andere koppelcode gemaakt.", "The vault on the server was made with a different pairing code."))
         } catch (e: IllegalArgumentException) {
-            throw SyncException(SyncException.Kind.OTHER, "De kluis op de NAS is beschadigd.")
+            throw SyncException(SyncException.Kind.OTHER, tr("De kluis op de NAS is beschadigd.", "The vault on the server is damaged."))
         } catch (e: VaultException) {
-            throw SyncException(SyncException.Kind.OTHER, e.message ?: "De kluis op de NAS is onleesbaar.")
+            throw SyncException(SyncException.Kind.OTHER, e.message ?: tr("De kluis op de NAS is onleesbaar.", "The vault on the server cannot be read."))
         }
 
     private fun signed(method: String, path: String, body: ByteArray?): SyncResponse {
@@ -276,14 +276,14 @@ class SyncClient(
     private fun failure(r: SyncResponse): SyncException {
         val error = VaultJson.parse(r.body)?.str("error") ?: ""
         return when {
-            r.code == 401 && error == "clock" -> SyncException(SyncException.Kind.CLOCK, "De klok van dit toestel en die van de NAS lopen te ver uiteen.")
-            r.code == 401 -> SyncException(SyncException.Kind.WRONG_CODE, "De koppelcode hoort niet bij deze NAS.")
-            r.code == 409 && error == "not_paired" -> SyncException(SyncException.Kind.NOT_PAIRED, "Op de NAS is nog niets gekoppeld. Kies op het eerste toestel \"Nieuwe koppeling\".")
-            r.code == 403 -> SyncException(SyncException.Kind.NOT_LOCAL, "De NAS weigert dit adres; synchroniseren kan alleen op het thuisnetwerk of via VPN.")
+            r.code == 401 && error == "clock" -> SyncException(SyncException.Kind.CLOCK, tr("De klok van dit toestel en die van de NAS lopen te ver uiteen.", "The clock of this device and the clock of the server are too far apart."))
+            r.code == 401 -> SyncException(SyncException.Kind.WRONG_CODE, tr("De koppelcode hoort niet bij deze NAS.", "The pairing code does not belong to this server."))
+            r.code == 409 && error == "not_paired" -> SyncException(SyncException.Kind.NOT_PAIRED, tr("Op de NAS is nog niets gekoppeld. Kies op het eerste toestel \"Nieuwe koppeling\".", "Nothing has been paired on the server yet. Choose \"New pairing\" on the first device."))
+            r.code == 403 -> SyncException(SyncException.Kind.NOT_LOCAL, tr("De NAS weigert dit adres; synchroniseren kan alleen op het thuisnetwerk of via VPN.", "The server refuses this address; syncing only works on the home network or through VPN."))
             else -> unexpected(r)
         }
     }
 
     private fun unexpected(r: SyncResponse): SyncException =
-        SyncException(SyncException.Kind.OTHER, "Onverwacht antwoord van de NAS (${r.code}). Draait NVict Auth-sync op dit adres?")
+        SyncException(SyncException.Kind.OTHER, tr("Onverwacht antwoord van de NAS (${r.code}). Draait NVict Auth-sync op dit adres?", "Unexpected answer from the server (${r.code}). Is NVict Auth sync running at this address?"))
 }

@@ -1,5 +1,6 @@
 package nl.nvict.auth.ui
 
+import nl.nvict.auth.core.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -38,7 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import nl.nvict.auth.core.Appearance
 
-private const val DYNAMIC_LABEL = "Kleuren van je achtergrond"
+private val DYNAMIC_LABEL = tr("Kleuren van je achtergrond", "Colours of your wallpaper")
 
 /** Instellingen › Uiterlijk: thema, accentkleur en tekstgrootte, zoals in NVict Pass. Per toestel, meteen zichtbaar. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -47,11 +48,11 @@ fun AppearanceSection() {
     val look by Look.state.collectAsState()
     var dialog by remember { mutableStateOf<String?>(null) }
 
-    SectionTitle("Uiterlijk")
+    SectionTitle(tr("Uiterlijk", "Appearance"))
     AppCard {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-            LookRow("Thema", Appearance.themeLabel(look.theme)) { dialog = "theme" }
-            Text("Accentkleur", color = NVictColors.Text, modifier = Modifier.padding(top = 6.dp, bottom = 8.dp))
+            LookRow(tr("Thema", "Theme"), Appearance.themeLabel(look.theme)) { dialog = "theme" }
+            Text(tr("Accentkleur", "Accent colour"), color = NVictColors.Text, modifier = Modifier.padding(top = 6.dp, bottom = 8.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Appearance.ACCENTS.forEach { accent ->
                     Swatch(look.accent == accent.key, accent.label, Brush.linearGradient(listOf(Color(accent.light), Color(accent.dark)))) {
@@ -70,13 +71,13 @@ fun AppearanceSection() {
                 if (look.accent == Appearance.DYNAMIC && dynamicColorAvailable) DYNAMIC_LABEL else Appearance.accent(look.accent).label,
                 color = NVictColors.TextMuted, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp)
             )
-            LookRow("Tekstgrootte", Appearance.textSizeLabel(look.textSize)) { dialog = "text" }
+            LookRow(tr("Tekstgrootte", "Text size"), Appearance.textSizeLabel(look.textSize)) { dialog = "text" }
         }
     }
 
     when (dialog) {
-        "theme" -> OptionDialog("Thema", Appearance.THEMES, look.theme, { dialog = null }) { v -> Look.update { copy(theme = v) } }
-        "text" -> OptionDialog("Tekstgrootte", Appearance.TEXT_SIZES, look.textSize, { dialog = null }) { v -> Look.update { copy(textSize = v) } }
+        "theme" -> OptionDialog(tr("Thema", "Theme"), Appearance.THEMES, look.theme, { dialog = null }) { v -> Look.update { copy(theme = v) } }
+        "text" -> OptionDialog(tr("Tekstgrootte", "Text size"), Appearance.TEXT_SIZES, look.textSize, { dialog = null }) { v -> Look.update { copy(textSize = v) } }
     }
 }
 
@@ -125,6 +126,6 @@ private fun OptionDialog(title: String, options: List<Appearance.Option>, curren
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onClose) { Text("Sluiten") } }
+        confirmButton = { TextButton(onClick = onClose) { Text(tr("Sluiten", "Close")) } }
     )
 }

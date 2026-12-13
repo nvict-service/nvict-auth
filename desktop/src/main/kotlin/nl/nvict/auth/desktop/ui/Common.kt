@@ -1,5 +1,6 @@
 package nl.nvict.auth.desktop.ui
 
+import nl.nvict.auth.core.tr
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -234,14 +235,14 @@ fun SectionTitle(text: String, info: String = "") {
 fun InfoButton(title: String, text: String) {
     var open by remember { mutableStateOf(false) }
     IconButton(onClick = { open = true }, modifier = Modifier.size(28.dp)) {
-        Icon(Icons.Outlined.Info, contentDescription = "Uitleg", tint = NVictColors.TextMuted, modifier = Modifier.size(18.dp))
+        Icon(Icons.Outlined.Info, contentDescription = tr("Uitleg", "Explanation"), tint = NVictColors.TextMuted, modifier = Modifier.size(18.dp))
     }
     if (open) {
         AlertDialog(
             onDismissRequest = { open = false },
             title = { Text(title) },
             text = { Text(text, fontSize = 14.sp) },
-            confirmButton = { TextButton(onClick = { open = false }) { Text("Sluiten") } }
+            confirmButton = { TextButton(onClick = { open = false }) { Text(tr("Sluiten", "Close")) } }
         )
     }
 }
@@ -290,8 +291,8 @@ fun PasswordDialog(
     var first by remember { mutableStateOf("") }
     var second by remember { mutableStateOf("") }
     val problem = when {
-        first.length < minLength -> if (first.isEmpty()) null else "Minstens $minLength tekens"
-        repeat && second.isNotEmpty() && first != second -> "De twee zijn niet gelijk"
+        first.length < minLength -> if (first.isEmpty()) null else tr("Minstens $minLength tekens", "At least $minLength characters")
+        repeat && second.isNotEmpty() && first != second -> tr("De twee zijn niet gelijk", "The two are not the same")
         else -> null
     }
     val ready = first.length >= minLength && (!repeat || first == second) && !busy
@@ -301,14 +302,14 @@ fun PasswordDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(text, color = NVictColors.TextSecondary, fontSize = 14.sp)
-                SecretField(first, { first = it }, "Wachtwoord", enabled = !busy, onEnter = { if (ready && !repeat) onConfirm(first) })
-                if (repeat) SecretField(second, { second = it }, "Nog een keer", enabled = !busy, onEnter = { if (ready) onConfirm(first) })
+                SecretField(first, { first = it }, tr("Wachtwoord", "Password"), enabled = !busy, onEnter = { if (ready && !repeat) onConfirm(first) })
+                if (repeat) SecretField(second, { second = it }, tr("Nog een keer", "Once more"), enabled = !busy, onEnter = { if (ready) onConfirm(first) })
                 if (problem != null) Text(problem, color = NVictColors.Overdue, fontSize = 13.sp)
-                if (busy) Text("Even geduld…", color = NVictColors.TextSecondary, fontSize = 13.sp)
+                if (busy) Text(tr("Even geduld…", "One moment…"), color = NVictColors.TextSecondary, fontSize = 13.sp)
             }
         },
         confirmButton = { TextButton(onClick = { onConfirm(first) }, enabled = ready) { Text(confirm) } },
-        dismissButton = { TextButton(onClick = onCancel, enabled = !busy) { Text("Annuleren") } }
+        dismissButton = { TextButton(onClick = onCancel, enabled = !busy) { Text(tr("Annuleren", "Cancel")) } }
     )
 }
 
@@ -320,7 +321,7 @@ fun ConfirmDialog(title: String, text: String, confirm: String, onConfirm: () ->
         title = { Text(title) },
         text = { Text(text, color = NVictColors.TextSecondary, fontSize = 14.sp) },
         confirmButton = { TextButton(onClick = onConfirm) { Text(confirm) } },
-        dismissButton = { TextButton(onClick = onCancel) { Text("Annuleren") } }
+        dismissButton = { TextButton(onClick = onCancel) { Text(tr("Annuleren", "Cancel")) } }
     )
 }
 

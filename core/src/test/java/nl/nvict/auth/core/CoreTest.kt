@@ -187,7 +187,7 @@ class CoreTest {
             VaultJson.decode("{\"version\":99}")
             fail()
         } catch (e: VaultException) {
-            assertTrue(e.message!!.contains("nieuwere versie"))
+            assertTrue(e.message!!.contains("nieuwere versie") || e.message!!.contains("newer version"))
         }
     }
 
@@ -292,6 +292,19 @@ class CoreTest {
             Backup.restore(text, "fout".toCharArray())
             fail()
         } catch (e: WrongCodeException) {
+        }
+    }
+
+    @Test
+    fun textsFollowTheLanguageOfTheDevice() {
+        val before = Lang.dutch
+        try {
+            Lang.dutch = true
+            assertEquals("Opslaan", tr("Opslaan", "Save"))
+            Lang.dutch = false
+            assertEquals("Save", tr("Opslaan", "Save"))
+        } finally {
+            Lang.dutch = before
         }
     }
 }

@@ -1,5 +1,7 @@
 package nl.nvict.auth.desktop
 
+import nl.nvict.auth.core.tr
+
 /**
  * Eisen aan de code van de kluis op de pc. Het kluisbestand staat in de gebruikersmap; wie dat bestand in handen
  * krijgt kan codes gaan raden. Een korte code met alleen cijfers is dan in minuten gevonden, daarom is de eis hier
@@ -10,9 +12,9 @@ object CodeRule {
 
     /** Wat er aan [code] mankeert, of null als hij goed is. */
     fun problem(code: String): String? = when {
-        code.length < MIN_LENGTH -> "Minstens $MIN_LENGTH tekens"
-        code.all { it.isDigit() } -> "Niet alleen cijfers: gebruik ook letters of andere tekens"
-        code.toSet().size < 4 -> "Gebruik meer verschillende tekens"
+        code.length < MIN_LENGTH -> tr("Minstens $MIN_LENGTH tekens", "At least $MIN_LENGTH characters")
+        code.all { it.isDigit() } -> tr("Niet alleen cijfers: gebruik ook letters of andere tekens", "Not only digits: also use letters or other characters")
+        code.toSet().size < 4 -> tr("Gebruik meer verschillende tekens", "Use more different characters")
         else -> null
     }
 
