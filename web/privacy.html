@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacyverklaring NVict Auth</title>
+<style>
+  :root { --text:#1f2430; --muted:#5b6475; --accent:#0d7fb0; --bg:#f6f7fb; --card:#fff; }
+  @media (prefers-color-scheme: dark) {
+    :root { --text:#e8ecf4; --muted:#a2abbd; --accent:#10a2dd; --bg:#0c0f16; --card:#151a24; }
+  }
+  body { margin:0; background:var(--bg); color:var(--text);
+         font:16px/1.6 "Segoe UI", system-ui, sans-serif; }
+  main { max-width:760px; margin:0 auto; padding:40px 16px 64px; }
+  .card { background:var(--card); border-radius:14px; padding:28px 32px;
+          box-shadow:0 1px 3px rgba(0,0,0,.08); }
+  h1 { font-size:28px; margin:0 0 6px; }
+  .sub { color:var(--muted); margin:0 0 24px; font-size:14px; }
+  h2 { font-size:18px; margin:28px 0 6px; color:var(--accent); }
+  p, li { color:var(--muted); }
+  ul { padding-left:20px; }
+  a { color:var(--accent); }
+  footer { text-align:center; color:var(--muted); font-size:13px; margin-top:24px; }
+</style>
+</head>
+<body>
+<main>
+  <div class="card">
+    <h1>Privacyverklaring NVict Auth</h1>
+    <p class="sub">NVict Service Sluis &middot; NVict Auth</p>
+    <p>Deze privacyverklaring gaat over NVict Auth van NVict Service Sluis: de app voor Android en het programma voor Windows. Hierin leest u welke gegevens NVict Auth gebruikt en waarvoor.</p>
+    <h2>Wij verzamelen geen persoonsgegevens</h2>
+    <p>NVict Auth verzamelt geen persoonsgegevens en stuurt geen gegevens over u, uw apparaat of uw codes naar NVict Service Sluis. Er is geen account nodig. NVict Auth gebruikt geen advertenties, geen tracking en geen analysediensten.</p>
+    <h2>Uw codes blijven bij u</h2>
+    <p>De sleutels waarmee uw codes voor tweestapsverificatie worden berekend staan in een kluis op uw eigen apparaat. Die kluis is versleuteld met AES-256 en is alleen te openen met uw code, uw vingerafdruk of Windows Hello. NVict Service Sluis kan uw kluis niet lezen en kan een vergeten code niet herstellen.</p>
+    <h2>Synchroniseren via een map</h2>
+    <p>Kiest u voor synchroniseren via een map, dan zet NVict Auth één versleuteld bestand in de map die u aanwijst. Is dat een map van OneDrive, Google Drive, Synology Drive of een andere dienst, dan zorgt die dienst voor het kopiëren naar uw andere apparaten. NVict Auth maakt daarvoor zelf geen verbinding met die dienst. Het bestand is alleen te lezen met het wachtwoord dat u zelf kiest; voor de dienst zelf gelden de voorwaarden van die aanbieder.</p>
+    <h2>Synchroniseren via een eigen server</h2>
+    <p>Wie de server van NVict Auth op een eigen NAS of computer heeft staan, kan daarmee synchroniseren. NVict Auth maakt dan alleen verbinding met het adres dat u zelf invult, en alleen met adressen op uw eigen netwerk of VPN. De server bewaart de kluis versleuteld en kan hem niet lezen.</p>
+    <h2>Verbindingen met internet</h2>
+    <p>De app voor Android maakt geen verbinding met internet; het netwerkrecht van de app wordt alleen gebruikt voor een eigen server op uw eigen netwerk, als u die instelt. Het programma voor Windows van www.nvict.nl zoekt naar een nieuwe versie en haalt daarvoor een klein bestand op van www.nvict.nl. Daarbij wordt niets over u meegestuurd, en u kunt het in de instellingen uitzetten. De versie uit de Microsoft Store zoekt niet zelf: die werkt de Store bij.</p>
+    <h2>Wat NVict Auth op uw apparaat bewaart</h2>
+    <ul>
+      <li>De versleutelde kluis met uw codes, groepen en notities.</li>
+      <li>Instellingen, zoals het thema, de vergrendeltijd en welke codes al in een back-up staan.</li>
+      <li>Als u openen met uw vingerafdruk of Windows Hello aanzet: de sleutel van de kluis, verpakt met een sleutel die alleen na uw vingerafdruk of Windows Hello te gebruiken is.</li>
+    </ul>
+    <p>Op Windows staat dit in de map %APPDATA%\NVict Auth, op Android in de eigen opslag van de app. De kluis gaat niet mee in de back-up van Android. Deze gegevens verlaten uw apparaat niet, behalve via het synchroniseren of de back-up die u zelf instelt.</p>
+    <h2>Back-up, importeren en exporteren</h2>
+    <p>Een back-up is een versleuteld bestand met een eigen wachtwoord, op de plek die u kiest. Zet u de automatische back-up aan, dan zet NVict Auth na elke wijziging zo&#x27;n bestand in de map die u zelf kiest. Bij importeren leest NVict Auth alleen het bestand dat u kiest.</p>
+    <h2>Camera en afbeeldingen</h2>
+    <p>De app voor Android gebruikt de camera alleen om een QR-code te scannen. Het beeld wordt op uw apparaat verwerkt en niet bewaard of verstuurd. Kiest u een afbeelding met een QR-code of als logo, dan leest NVict Auth alleen die afbeelding. Het programma voor Windows kan een QR-code van uw scherm lezen; ook dat gebeurt alleen op uw eigen computer en er wordt niets van bewaard.</p>
+    <h2>Klembord en schermafbeeldingen</h2>
+    <p>Een gekopieerde code wordt na de ingestelde tijd (standaard 30 seconden) van het klembord gewist. Schermafbeeldingen en schermopnames van NVict Auth zijn geblokkeerd; op Windows kunt u dat in de instellingen wijzigen.</p>
+    <h2>Contact</h2>
+    <p>Heeft u vragen over deze privacyverklaring? Neem dan contact op met NVict Service Sluis via www.nvict.nl.</p>
+  </div>
+  <footer>&copy; NVict Service Sluis &middot; <a href="https://www.nvict.nl">www.nvict.nl</a></footer>
+</main>
+</body>
+</html>

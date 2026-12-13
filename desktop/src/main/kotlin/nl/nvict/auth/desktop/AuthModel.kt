@@ -42,6 +42,9 @@ class AuthModel(dir: File) {
     enum class Stage { LOADING, SETUP, LOCKED, OPEN }
 
     /** Stand van het synchroniseren met de NAS. */
+    /** Stand van het zoeken naar een nieuwe versie. [version] niet leeg = er staat een nieuwere versie klaar. */
+    data class UpdateUi(val version: String = "", val busy: Boolean = false, val status: String = "", val problem: Boolean = false)
+
     data class SyncUi(
         val configured: Boolean = false,
         val url: String = "",
@@ -102,7 +105,10 @@ class AuthModel(dir: File) {
         val failedCodes: Int = 0,
         val clientFilter: ClientFilter? = null,
         /** Thema, accentkleur en tekstgrootte van deze pc. */
-        val look: Appearance = Appearance()
+        val look: Appearance = Appearance(),
+        /** Zoeken naar een nieuwe versie op www.nvict.nl (niet in de versie uit de Microsoft Store). */
+        val checkUpdates: Boolean = true,
+        val update: UpdateUi = UpdateUi()
     ) {
         val notBackedUp: Int get() = vault.visible.count { backedUp == null || it.id !in backedUp }
     }
@@ -136,6 +142,7 @@ class AuthModel(dir: File) {
             lockMinutes = prefs.int(PREF_LOCK_MINUTES, 5),
             lockOnMinimize = prefs.bool(PREF_LOCK_MINIMIZE, true),
             hideFromCapture = prefs.bool(PREF_HIDE_CAPTURE, true),
+            checkUpdates = prefs.bool(PREF_CHECK_UPDATES, true),
             clipSeconds = prefs.int(PREF_CLIP_SECONDS, 30),
             sortCustom = prefs.bool(PREF_SORT_CUSTOM, false),
             backedUp = prefs.string(PREF_BACKED_UP)?.split(',')?.filter { it.isNotEmpty() }?.toSet(),
@@ -151,6 +158,7 @@ class AuthModel(dir: File) {
     val state: StateFlow<UiState> = _state.asStateFlow()
 
     init {
+        checkUpdates(manual = false)
         scope.launch {
             val loaded = withContext(writer) {
                 try {
@@ -314,7 +322,8 @@ class AuthModel(dir: File) {
                 stage = Stage.SETUP,
                 error = "De kluis op deze pc is gewist na te veel foute codes.",
                 helloAvailable = it.helloAvailable, lockMinutes = it.lockMinutes, lockOnMinimize = it.lockOnMinimize,
-                hideFromCapture = it.hideFromCapture, clipSeconds = it.clipSeconds, sortCustom = it.sortCustom, look = it.look
+                hideFromCapture = it.hideFromCapture, clipSeconds = it.clipSeconds, sortCustom = it.sortCustom, look = it.look,
+                checkUpdates = it.checkUpdates, update = it.update
             )
         }
     }
@@ -954,6 +963,63 @@ class AuthModel(dir: File) {
         _state.update { it.copy(lockOnMinimize = on) }
     }
 
+    // ---- Nieuwe versie (alleen de versie van www.nvict.nl) ----
+
+    private var latestVersion: nl.nvict.auth.core.VersionCheck.Latest? = null
+
+    fun setCheckUpdates(on: Boolean) {
+        prefs.put(PREF_CHECK_UPDATES, on)
+        _state.update { it.copy(checkUpdates = on) }
+    }
+
+    /**
+     * Zoekt op www.nvict.nl naar een nieuwere versie. Vanzelf hooguit eens per 20 uur en alleen als het aan staat;
+     * [manual] = de gebruiker vroeg erom en krijgt altijd antwoord. Er wordt niets over de gebruiker meegestuurd.
+     */
+    fun checkUpdates(manual: Boolean) {
+        if (Updates.packaged) return
+        val current = AppDir.version
+        if (!current.first().isDigit()) return
+        if (_state.value.update.busy) return
+        if (!manual) {
+            if (!_state.value.checkUpdates) return
+            val last = prefs.string(PREF_UPDATE_CHECKED)?.toLongOrNull() ?: 0L
+            if (System.currentTimeMillis() - last in 0 until UPDATE_EVERY_MS) return
+        }
+        _state.update { it.copy(update = it.update.copy(busy = true, status = if (manual) "Bezig met zoeken…" else it.update.status, problem = false)) }
+        scope.launch {
+            try {
+                val latest = withContext(Dispatchers.IO) { Updates.latest() }
+                prefs.put(PREF_UPDATE_CHECKED, System.currentTimeMillis().toString())
+                if (latest != null && nl.nvict.auth.core.VersionCheck.newer(latest.version, current)) {
+                    latestVersion = latest
+                    _state.update { it.copy(update = UpdateUi(version = latest.version, status = "Versie ${latest.version} is beschikbaar")) }
+                } else {
+                    latestVersion = null
+                    _state.update { it.copy(update = UpdateUi(status = if (manual) "Je gebruikt de nieuwste versie ($current)" else "")) }
+                }
+            } catch (e: Exception) {
+                _state.update { it.copy(update = it.update.copy(busy = false, status = if (manual) "www.nvict.nl is niet bereikbaar" else it.update.status, problem = manual)) }
+            }
+        }
+    }
+
+    /** Haalt de nieuwe versie op, controleert de controlesom en start de installer; [onStarted] sluit daarna het programma. */
+    fun installUpdate(onStarted: () -> Unit) {
+        val latest = latestVersion ?: return
+        if (_state.value.update.busy) return
+        _state.update { it.copy(update = it.update.copy(busy = true, status = "Versie ${latest.version} ophalen…", problem = false)) }
+        scope.launch {
+            try {
+                val file = withContext(Dispatchers.IO) { Updates.download(latest) }
+                withContext(Dispatchers.IO) { Updates.install(file) }
+                onStarted()
+            } catch (e: Exception) {
+                _state.update { it.copy(update = it.update.copy(busy = false, status = "Bijwerken mislukt: ${e.message}", problem = true)) }
+            }
+        }
+    }
+
     fun setHideFromCapture(on: Boolean) {
         prefs.put(PREF_HIDE_CAPTURE, on)
         _state.update { it.copy(hideFromCapture = on) }
@@ -978,6 +1044,9 @@ class AuthModel(dir: File) {
         private const val PREF_LOCK_MINUTES = "lock_minutes"
         private const val PREF_LOCK_MINIMIZE = "lock_minimize"
         private const val PREF_HIDE_CAPTURE = "hide_capture"
+        private const val PREF_CHECK_UPDATES = "check_updates"
+        private const val PREF_UPDATE_CHECKED = "update_checked"
+        private const val UPDATE_EVERY_MS = 20L * 60 * 60 * 1000
         private const val PREF_CLIP_SECONDS = "clip_seconds"
         /** true zodra vaststaat dat de code van de kluis aan [CodeRule] voldoet. */
         private const val PREF_CODE_CHECKED = "code_checked"

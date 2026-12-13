@@ -227,10 +227,29 @@ Doel: NVict Auth ook op nvict.nl, Google Play en de Microsoft Store, bruikbaar z
   map laat kiezen en een bestaand bestand laat overschrijven, en hoe snel die app het bestand zelf doorzet. Schrijven
   twee toestellen tegelijk, dan maakt de cloud-app soms een kopie met een andere naam; die wordt niet gelezen (de
   wijziging staat nog in de kluis van dat toestel en gaat bij de volgende ronde alsnog mee).
-- **Nog te doen (stap 2):** Engels naast Nederlands (alle teksten staan nu vast in de Kotlin-bestanden),
-  privacyverklaring en disclaimer, productpagina + updatecontrole via nvict.nl, AAB + Play App Signing (de keystore staat
-  in de repo: blijft privé), MSIX voor de Store (uitzoeken of Windows Hello via PowerShell en de koppeling met IDP lite
-  in een Store-pakket werken), `usesCleartextTraffic` toelichten bij Google Play (alleen voor de eigen server).
+
+## Publieke uitgave, stap 2 (13-12-2026)
+
+- **Windows Hello werkt** (bevestigd door Neil 13-12-2026, versie van nvict/GitHub, MSI).
+- **Teksten:** `legal/privacy.txt` en `legal/disclaimer.txt` (UTF-8 met BOM, u-vorm) → `python web/make_pages.py` →
+  `web/privacy.html`, `web/disclaimer.html` (opnieuw draaien na een wijziging en meecommitten). Adres:
+  `https://www.nvict.nl/software/NVict_Auth/`. Instellingen › Over linkt ernaar (Android `LEGAL_URL` via de browser,
+  Windows `Updates.PRIVACY_URL/DISCLAIMER_URL`). **Wijzigt er iets aan wat de app met gegevens doet, pas dan de
+  privacyverklaring aan.**
+- **Nieuwe versie zoeken (alleen Windows, websiteversie):** `core/VersionCheck` (`newer`, `trusted` = alleen https van
+  nvict.nl, `parse` eist een controlesom; test `versionCheckOnlyTrustsTheOwnWebsite`), `desktop/Updates.kt`
+  (`CHECK_URL` = `https://www.nvict.nl/software/updates/nvict_auth_version.json`, `download` controleert sha256,
+  `install` = msiexec, daarna sluit het programma; `packaged` = draait als Store-app → niets zoeken).
+  `AuthModel.checkUpdates(manual)` bij het starten, hooguit eens per 20 uur; uit te zetten (`check_updates`).
+  Melding boven de lijst + Instellingen › Over. Runtime-module `jdk.crypto.ec` erbij voor https.
+- **Build:** release bevat nu ook `NVictAuth-1.0.N.aab` (Google Play), `NVictAuth-1.0.N.msix` (Store, stap mag
+  mislukken; de reden staat dan als commit-comment) en `NVictAuth-website-1.0.N.zip` (uitpakken in `software` van de
+  website; Neil zet het zelf online). MSIX: `msix/build.ps1` (makepri + makeappx op de map van
+  `:desktop:createDistributable`), `msix/AppxManifest.xml`, `msix/identity.properties` (naam is een gok),
+  `msix/Assets` (gemaakt uit `desktop/icon.png`). Indienen: `msix/STORE_INDIENEN.md`.
+- **Niet getest:** update zoeken/installeren (het bestand staat nog niet op de website), het MSIX-pakket, de AAB in Play.
+- **Nog te doen:** Engels naast Nederlands zoals NVict Pass (`T("nl", "en")`; alle teksten staan nu vast in het
+  Nederlands), productpagina op nvict.nl, schermafbeeldingen en teksten voor de winkels.
 
 ## Plan
 

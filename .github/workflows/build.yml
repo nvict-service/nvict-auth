@@ -52,7 +52,7 @@ jobs:
         run: |
           chmod +x gradlew
           set -o pipefail
-          ./gradlew --no-daemon :core:test :app:assembleRelease :desktop:compileKotlin 2>&1 | tee build.log
+          ./gradlew --no-daemon :core:test :app:assembleRelease :app:bundleRelease :desktop:compileKotlin 2>&1 | tee build.log
 
       # Bij een mislukte build: de foutregels als commit-opmerking, zodat ze zonder de logbestanden te lezen zijn
       - name: Fouten melden
@@ -67,6 +67,8 @@ jobs:
         run: |
           mkdir -p out
           cp app/build/outputs/apk/release/*.apk "out/NVictAuth-1.0.${BUILD_NUMBER}.apk"
+          # Voor Google Play (ondertekend met dezelfde sleutel = uploadsleutel)
+          cp app/build/outputs/bundle/release/*.aab "out/NVictAuth-1.0.${BUILD_NUMBER}.aab"
           (cd nas && zip -q "../out/NVictAuth-NAS-1.0.${BUILD_NUMBER}.zip" server.py docker-compose.yml LEESMIJ.md)
 
       - name: Release
@@ -125,9 +127,40 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          ./gradlew --no-daemon :desktop:packageMsi 2>&1 | tee build.log
+          ./gradlew --no-daemon :desktop:packageMsi :desktop:createDistributable 2>&1 | tee build.log
           mkdir -p out
           cp desktop/build/compose/binaries/main/msi/*.msi "out/NVictAuth-1.0.${BUILD_NUMBER}-setup.msi"
+
+      # Alles voor nvict.nl in één zip: uitpakken in de map "software" van de website. Het programma zoekt de
+      # nieuwe versie in updates/nvict_auth_version.json en controleert de download met de controlesom daarin.
+      - name: Bestanden voor de website
+        shell: bash
+        run: |
+          mkdir -p site/NVict_Auth site/updates
+          cp "out/NVictAuth-1.0.${BUILD_NUMBER}-setup.msi" site/NVict_Auth/NVictAuth-setup.msi
+          cp web/privacy.html web/disclaimer.html site/NVict_Auth/
+          SUM=$(sha256sum site/NVict_Auth/NVictAuth-setup.msi | cut -d' ' -f1)
+          printf '{\n  "version": "1.0.%s",\n  "download_url": "https://www.nvict.nl/software/NVict_Auth/NVictAuth-setup.msi",\n  "sha256": "%s",\n  "release_date": "%s"\n}\n' \
+            "${BUILD_NUMBER}" "$SUM" "$(date +%Y-%m-%d)" > site/updates/nvict_auth_version.json
+          (cd site && 7z a -tzip "../out/NVictAuth-website-1.0.${BUILD_NUMBER}.zip" NVict_Auth updates > /dev/null)
+
+      # Pakket voor de Microsoft Store. Mislukt dit, dan komt de MSI er nog gewoon.
+      - name: Bouwen (MSIX voor de Store)
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          ./msix/build.ps1 -Version "1.0.$env:BUILD_NUMBER" -Out "out\NVictAuth-1.0.$env:BUILD_NUMBER.msix" *>&1 | Tee-Object build-msix.log
+
+      - name: MSIX-fout melden
+        if: always()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ ! -f "out/NVictAuth-1.0.${BUILD_NUMBER}.msix" ] && [ -f build-msix.log ]; then
+            { echo "MSIX-pakket niet gemaakt (run ${{ github.run_number }}):"; echo '```'; tail -40 build-msix.log; echo '```'; } > msix.md
+            gh api "repos/${{ github.repository }}/commits/${{ github.sha }}/comments" -F body=@msix.md
+          fi
 
       - name: Fouten melden
         if: failure()
@@ -143,4 +176,4 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "v1.0.${BUILD_NUMBER}" out/*.msi --clobber
+        run: gh release upload "v1.0.${BUILD_NUMBER}" out/* --clobber

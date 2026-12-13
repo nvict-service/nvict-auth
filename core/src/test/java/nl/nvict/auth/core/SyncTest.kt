@@ -476,4 +476,20 @@ class VaultFeaturesTest {
         }
         assertEquals(before, folder.files.getValue(FolderSync.FILE))
     }
+
+    @Test
+    fun versionCheckOnlyTrustsTheOwnWebsite() {
+        assertTrue(VersionCheck.newer("1.0.10", "1.0.9"))
+        assertTrue(VersionCheck.newer("1.1", "1.0.99"))
+        assertTrue(!VersionCheck.newer("1.0.9", "1.0.9"))
+        assertTrue(!VersionCheck.newer("1.0.8", "1.0.9"))
+        val sum = "ab".repeat(32)
+        val good = VersionCheck.parse("""{"version":"1.0.20","download_url":"https://www.nvict.nl/software/NVict_Auth/NVictAuth-setup.msi","sha256":"$sum"}""")
+        assertEquals("1.0.20", good?.version)
+        // Ander adres, geen https of geen controlesom: niets aanbieden
+        assertEquals(null, VersionCheck.parse("""{"version":"9","download_url":"https://www.nvict.nl.example.com/x.msi","sha256":"$sum"}"""))
+        assertEquals(null, VersionCheck.parse("""{"version":"9","download_url":"http://www.nvict.nl/x.msi","sha256":"$sum"}"""))
+        assertEquals(null, VersionCheck.parse("""{"version":"9","download_url":"https://www.nvict.nl/x.msi","sha256":""}"""))
+        assertEquals(null, VersionCheck.parse("geen json"))
+    }
 }

@@ -62,6 +62,7 @@ import nl.nvict.auth.desktop.CodeRule
 import nl.nvict.auth.desktop.IdpClient
 import nl.nvict.auth.desktop.IdpLink
 import nl.nvict.auth.desktop.Qr
+import nl.nvict.auth.desktop.Updates
 
 /** Code toevoegen of bewerken. Bij een bestaande code is de sleutel alleen te bekijken. */
 @Composable
@@ -564,8 +565,31 @@ fun SettingsDialog(state: AuthModel.UiState, model: AuthModel, host: Host, onClo
                     )
                 }
 
-                SectionTitle("Over")
+                SectionTitle(
+                    "Over",
+                    "De codes staan versleuteld op deze pc. Het programma maakt alleen verbinding met een eigen server op je " +
+                        "thuisnetwerk als je dat zelf instelt, en met www.nvict.nl om te zien of er een nieuwe versie is. Daarbij " +
+                        "wordt niets over jou of je codes meegestuurd."
+                )
                 Hint("NVict Auth ${host.version} · gegevens in ${host.dataDir.path}")
+                if (Updates.packaged) {
+                    Hint("Deze versie wordt bijgewerkt via de Microsoft Store.")
+                } else {
+                    val update = state.update
+                    SettingRow("Zoeken naar nieuwe versies", status = update.status) {
+                        Switch(checked = state.checkUpdates, onCheckedChange = { model.setCheckUpdates(it) })
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        TextButton(onClick = { model.checkUpdates(manual = true) }, enabled = !update.busy) { Text(if (update.busy) "Bezig…" else "Nu zoeken") }
+                        if (update.version.isNotEmpty()) {
+                            TextButton(onClick = { model.installUpdate { kotlin.system.exitProcess(0) } }, enabled = !update.busy) { Text("Bijwerken naar ${update.version}") }
+                        }
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    TextButton(onClick = { Updates.browse(Updates.PRIVACY_URL) }) { Text("Privacyverklaring") }
+                    TextButton(onClick = { Updates.browse(Updates.DISCLAIMER_URL) }) { Text("Disclaimer") }
+                }
             }
         },
         confirmButton = { TextButton(onClick = onClose) { Text("Sluiten") } }

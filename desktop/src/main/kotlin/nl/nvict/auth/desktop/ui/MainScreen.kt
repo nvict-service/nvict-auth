@@ -169,6 +169,14 @@ fun MainScreen(state: AuthModel.UiState, model: AuthModel, host: Host) {
                 if (filter != null) {
                     Notice("Codes van ${filter.name} (${filter.id})", NVictColors.Cyan, "Alle codes") { model.clearClient() }
                 }
+                if (state.update.version.isNotEmpty()) {
+                    Notice(
+                        if (state.update.problem || state.update.busy) state.update.status
+                        else "NVict Auth ${state.update.version} is beschikbaar (je gebruikt ${host.version}).",
+                        if (state.update.problem) NVictColors.Warn else NVictColors.Cyan,
+                        if (state.update.busy) null else "Bijwerken"
+                    ) { model.installUpdate { kotlin.system.exitProcess(0) } }
+                }
                 if (state.clockOffset != 0L) {
                     val seconds = kotlin.math.abs(state.clockOffset)
                     Notice(

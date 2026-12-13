@@ -1,0 +1,26 @@
+﻿Disclaimer NVict Auth
+
+NVict Auth is met zorg gemaakt om uw codes voor tweestapsverificatie veilig te bewaren. Lees deze tekst goed door voordat u de app of het programma gebruikt.
+
+Gebruik op eigen risico
+Het gebruik van deze software is geheel op eigen risico. Er kan altijd iets misgaan, bijvoorbeeld door een defect of verloren apparaat, een fout in Windows, Android of een clouddienst, of doordat een bestand tegelijk op twee plekken wordt gewijzigd.
+
+Zonder uw codes kunt u niet inloggen
+Raakt u uw kluis kwijt, dan kunt u bij de diensten waarvoor u NVict Auth gebruikt mogelijk niet meer inloggen. Bewaar daarom de herstelcodes die een dienst u geeft bij het instellen van tweestapsverificatie op een veilige plek buiten NVict Auth.
+
+Bewaar uw code en wachtwoorden goed
+De kluis is alleen te openen met uw code. Een back-up en het bestand voor het synchroniseren zijn alleen te lezen met het wachtwoord dat u daarvoor koos. Niemand kan een vergeten code of wachtwoord herstellen, ook NVict Service Sluis niet.
+
+Maak een back-up
+Zet de automatische back-up aan of maak regelmatig zelf een back-up, en bewaar die op een andere plek dan het apparaat zelf. Synchroniseren is geen back-up: wat u op het ene apparaat verwijdert, verdwijnt ook van het andere.
+
+Geen aansprakelijkheid
+NVict Service Sluis is niet aansprakelijk voor schade die ontstaat door het gebruik van deze software. Dat geldt onder meer voor verlies van gegevens, accounts waar u niet meer bij kunt, misbruik van uw gegevens door anderen, kosten voor herstel en gevolgschade. Dit geldt niet als de schade het gevolg is van opzet of grove nalatigheid van NVict Service Sluis.
+
+Geen garantie
+De software wordt geleverd zoals hij is, zonder enige garantie. Er is geen garantie dat het programma foutloos werkt of dat het geschikt is voor uw situatie.
+
+Twijfelt u?
+Weet u niet zeker of u een onderdeel moet gebruiken? Doe het dan niet. De software is gratis en wordt zonder ondersteuning geleverd.
+
+Door de software te installeren of te gebruiken gaat u akkoord met deze disclaimer.

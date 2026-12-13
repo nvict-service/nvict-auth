@@ -52,7 +52,8 @@ compose.desktop {
             vendor = "NVict Service"
             copyright = "NVict Service"
             // jdk.httpserver: lokale koppeling met IDP lite (alleen 127.0.0.1); jdk.unsupported: nodig voor de tekenlaag
-            modules("java.logging", "java.management", "java.naming", "jdk.unsupported", "jdk.httpserver")
+            // jdk.crypto.ec: nodig voor https naar www.nvict.nl (zoeken naar een nieuwe versie)
+            modules("java.logging", "java.management", "java.naming", "jdk.unsupported", "jdk.httpserver", "jdk.crypto.ec")
             windows {
                 menuGroup = "NVict"
                 dirChooser = true

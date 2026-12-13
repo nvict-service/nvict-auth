@@ -25,6 +25,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -211,6 +212,15 @@ fun SettingsScreen(
                     Text(if (count == 1) "1 code in de kluis" else "$count codes in de kluis", color = NVictColors.TextMuted, fontSize = 13.sp)
                 }
             }
+            // De teksten staan op de website; ze openen in de browser (de app zelf gaat niet het internet op)
+            val links = LocalUriHandler.current
+            AppCard(Modifier.padding(top = 8.dp)) {
+                Column {
+                    LinkRow("Privacyverklaring") { runCatching { links.openUri(LEGAL_URL + "privacy.html") } }
+                    Line()
+                    LinkRow("Disclaimer") { runCatching { links.openUri(LEGAL_URL + "disclaimer.html") } }
+                }
+            }
         }
     }
 
@@ -331,6 +341,8 @@ fun SettingsScreen(
         )
     }
 }
+
+private const val LEGAL_URL = "https://www.nvict.nl/software/NVict_Auth/"
 
 @Composable
 private fun Line() {
