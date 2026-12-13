@@ -123,9 +123,19 @@ De stappen in de consoles staan in `msix/STORE_INDIENEN.md`.
 
     First release of NVict Auth.
 
+## Schermafbeeldingen
+
+Staan in `distribution/schermafbeeldingen/`, Nederlands (`nl`) en Engels (`en`):
+
+- `android/` — 5 afbeeldingen van 1078×2338 voor Google Play (lijst licht en donker, code bewerken, instellingen,
+  vergrendeld);
+- `windows/` — 5 afbeeldingen van 1920×1080 voor de Microsoft Store en de website.
+
+Het zijn de echte schermen van de app en het programma, gevuld met een testkluis (verzonnen diensten en accounts) en
+getekend op GitHub, zonder telefoon of pc. Daardoor ontbreken de statusbalk van Android en de titelbalk van Windows,
+en staat Windows Hello op "niet ingesteld". Opnieuw maken: GitHub › Actions › Schermafbeeldingen › Run workflow
+(de tests staan in `app/src/test` en `desktop/src/test`).
+
 ## Nog zelf te maken
 
-- **Schermafbeeldingen** (zonder echte accounts of klantnamen: gebruik een testkluis met verzonnen diensten):
-  Play minstens 2 van de telefoon (lijst met codes, bewerkscherm, instellingen); Store minstens 1 van het
-  programma (1366×768 of groter).
-- **Play-pictogram** 512×512 en **functieafbeelding** 1024×500: `desktop/icon.png` is 512×512 en bruikbaar als pictogram.
+- **Play-pictogram** 512×512: `desktop/icon.png` is bruikbaar. **Functieafbeelding** 1024×500 voor Google Play.

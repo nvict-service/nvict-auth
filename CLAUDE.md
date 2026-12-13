@@ -290,6 +290,16 @@ Doel: NVict Auth ook op nvict.nl, Google Play en de Microsoft Store, bruikbaar z
 - **Niet getest:** de hele build op de pc (Gradle via `build_windows.py`, de Inno-installer, het weghalen van de oude
   MSI, de MSIX uit `_nvict_build`), de update via de installer en de pagina's op de echte website.
 
+## Schermafbeeldingen voor de winkels (13-12-2026, vraag Neil)
+
+- `distribution/schermafbeeldingen/{android,windows}/{nl,en}/`: de echte schermen met een testkluis (verzonnen
+  diensten; nooit echte accounts of klantnamen). Gemaakt door de workflow `Schermafbeeldingen`
+  (`.github/workflows/screenshots.yml`, met de hand of als de tests wijzigen), die ze zelf in de repo zet
+  (`[skip ci]`). Windows: `desktop/src/test/.../ScreenshotTest.kt` (`ImageComposeScene`, echte `AuthModel` in een
+  tijdelijke map, op windows-latest voor de lettertypen). Android: `app/src/test/.../ScreenshotTest.kt` (Robolectric
+  + Roborazzi). Beide draaien alleen met `-PshotDir=… -PshotLang=nl|en`.
+- Verandert een scherm zichtbaar, draai de workflow dan opnieuw.
+
 ## Plan
 
 1. **Fase 1 (v1.0.1, 06-12-2026):** Android-app zoals hierboven. Gebouwd, niet op een toestel getest bij oplevering.

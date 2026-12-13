@@ -182,7 +182,7 @@ fun SettingsScreen(
                     if (auto.enabled) {
                         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
                             Text(tr("Automatische back-up staat aan", "Automatic backup is on"), color = NVictColors.Text)
-                            Text("Map: ${auto.folder}", color = NVictColors.TextMuted, fontSize = 12.sp)
+                            Text(tr("Map: ${auto.folder}", "Folder: ${auto.folder}"), color = NVictColors.TextMuted, fontSize = 12.sp)
                             if (auto.status.isNotEmpty()) {
                                 Text(auto.status, color = if (auto.problem) NVictColors.Overdue else NVictColors.TextMuted, fontSize = 12.sp)
                             }

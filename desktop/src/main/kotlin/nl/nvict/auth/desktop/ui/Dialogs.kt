@@ -524,7 +524,7 @@ fun SettingsDialog(state: AuthModel.UiState, model: AuthModel, host: Host, onClo
                 Gap(6.dp)
                 if (auto.enabled) {
                     Text(tr("Automatische back-up staat aan", "Automatic backup is on"), color = NVictColors.Text, fontSize = 14.sp)
-                    Text("Map: ${auto.folder}", color = NVictColors.TextSecondary, fontSize = 13.sp)
+                    Text(tr("Map: ${auto.folder}", "Folder: ${auto.folder}"), color = NVictColors.TextSecondary, fontSize = 13.sp)
                     if (auto.status.isNotEmpty()) Text(auto.status, color = if (auto.problem) NVictColors.Overdue else NVictColors.TextSecondary, fontSize = 13.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         TextButton(onClick = { model.autoBackupNow() }, enabled = !auto.busy) { Text(if (auto.busy) tr("Bezig…", "Busy…") else tr("Nu een back-up maken", "Make a backup now")) }
