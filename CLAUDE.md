@@ -92,7 +92,7 @@ synchroniseren via de eigen NAS (alleen thuisnetwerk/VPN). Android-app en Window
 
 - Eigen schermen voor Windows (niet de Android-schermen): `desktop/src/main/kotlin/nl/nvict/auth/desktop/`.
   Gegevens in `%APPDATA%\NVict Auth` (`vault.json`, `settings.properties`, `log.txt`, `link.token`, `app.path`).
-  MSI per gebruiker, eigen `upgradeUuid`, pictogram `desktop/icon.ico` (schild met sleutelgat, zoals Android).
+  MSI per gebruiker, eigen `upgradeUuid`, pictogram `desktop/icon.ico` (zie "Pictogram" onderaan).
 - `AuthModel` = de Windows-versie van `AuthViewModel` (zelfde regels: schrijfthread, sync bij openen / 3 s na een
   wijziging / elke 2 min, prullenbak, back-up, wissen na 10 foute codes). De kluis op de pc is een eigen kluisbestand
   met een eigen code; de inhoud komt via de NAS (zelfde koppelcode als de telefoon).
@@ -165,7 +165,7 @@ synchroniseren via de eigen NAS (alleen thuisnetwerk/VPN). Android-app en Window
 ## Uiterlijk zoals NVict Pass (v1.0.10, 12-12-2026; wens Neil: uiterlijk gelijk trekken, thema en kleuren instelbaar, menu's met pictogrammen)
 
 - De oude huisstijl (donkerblauw `#0F0F18` met cyaan) is vervangen door die van NVict Pass: licht `#F3F3F3` / donker
-  `#1E1E1E` / echt zwart, accent standaard blauw `#10A2DD`. Alleen het pictogram van de app houdt de oude kleuren.
+  `#1E1E1E` / echt zwart, accent standaard blauw `#10A2DD`. Het pictogram van de app heeft eigen kleuren (zie "Pictogram" onderaan).
 - `:core` `Appearance` (thema system/light/dark/black, accent blue/purple/green/orange/red/graphite, Android ook
   `dynamic` = kleuren van de achtergrond vanaf Android 12; tekstgrootte small/normal/large/xlarge) met dezelfde
   kleurwaarden als `nvict-pass` (`ui/Theme.kt` / `ui/theme.py`). Per toestel, niet in de kluis.
@@ -323,3 +323,14 @@ Doel: NVict Auth ook op nvict.nl, Google Play en de Microsoft Store, bruikbaar z
 
 Authy kan niet exporteren. Per account bij de dienst de tweestapsverificatie opnieuw instellen en de nieuwe QR-code
 in NVict Auth scannen; Authy pas weghalen als alles getest is.
+
+## Pictogram (16-12-2026, wens Neil)
+
+- De ring van de NVict-huisstijl (keuze Neil 16-12-2026 uit een reeks voorbeelden; vervangt het schild met sleutelgat):
+  donkere schijf `#0F0F18`, dikke open ring in de kleur van het programma (NVict Auth: `#8B5FD0`) en een wit
+  lijnsymbool (schild met vinkje). Alle NVict-programma's hebben zo'n ring met een eigen kleur en symbool. Bron:
+  `tools/make_icon.py` (in elk NVict-project hetzelfde bestand, alleen `APP` verschilt); schrijft de Android-vector
+  `res/drawable/ic_launcher_foreground.xml`, `desktop/icon.ico`, `desktop/icon.png`,
+  `desktop/src/main/resources/icon.png`, `distribution/website/images/nvict_auth_logo.png` en `msix/Assets`.
+  Tot en met 32 pixels dikkere lijnen. `nvict_logo.xml` (het logo van NVict op het vergrendelscherm) is niet gewijzigd.
+  Niet op een toestel of pc bekeken.
