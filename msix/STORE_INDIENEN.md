@@ -12,9 +12,11 @@ De Android-app komt van GitHub (release `android-v1.0.N`): `NVictAuth-1.0.N.aab`
 
 ## Stand
 
-- Naam **NVict Auth** nog niet gereserveerd in Partner Center en nog geen app in de Play Console.
-- `msix_identity_name` in `app_meta.yaml` is een **gok** (`NVictService.NVictAuth`); de uitgever is hetzelfde
-  account als de andere NVict-programma's.
+- Naam **NVict Auth** gereserveerd, Store-ID `9NR7PH0RJLH9` (https://apps.microsoft.com/detail/9NR7PH0RJLH9);
+  identiteit `NVictService.NVictAuth` klopt. **Ingediend voor certificering op 17-12-2026** (Submission 1, versie
+  1.1.1): gratis, alle markten, categorie Beveiliging, leeftijd 3+, vermelding Nederlands en Engels uit
+  `distribution/WINKELTEKSTEN.md` met de vijf Windows-schermafbeeldingen per taal, toelichting bij runFullTrust
+  onder Aanvullende testgegevens.
 - Het Store-pakket is als testpakket geïnstalleerd en Windows Hello werkt erin (Neil, 13-12-2026). Zelf testen:
   `msix\Testpakket maken.bat` na een build; daarna `Output\storetest\Installeren.bat`.
 - De koppeling met IDP lite werkt in de Store-versie niet (de gegevensmap van een Store-app is afgeschermd); wie
