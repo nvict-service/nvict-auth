@@ -127,7 +127,7 @@ De stappen in de consoles staan in `msix/STORE_INDIENEN.md`.
 
 Staan in `distribution/schermafbeeldingen/`, Nederlands (`nl`) en Engels (`en`):
 
-- `android/` — 5 afbeeldingen van 1078×2152 voor Google Play (hoogte hooguit twee keer de breedte, eis van Google) (lijst licht en donker, code bewerken, instellingen,
+- `android/` — 5 afbeeldingen van 1080×1920 voor Google Play (verhouding 9:16, eis van Google) (lijst licht en donker, code bewerken, instellingen,
   vergrendeld);
 - `windows/` — 5 afbeeldingen van 1920×1080 voor de Microsoft Store en de website.
 

@@ -37,7 +37,7 @@ import java.io.File
  */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w411dp-h820dp-420dpi")
+@Config(sdk = [34], qualifiers = "w432dp-h768dp-400dpi")
 class ScreenshotTest {
 
     @get:Rule
