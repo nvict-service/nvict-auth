@@ -370,6 +370,16 @@ def android_foregrounds(app, res: Path, folder: str):
         foreground(app, size).save(res / f"{folder}-{density}" / "ic_launcher_foreground.png")
 
 
+WINDOW_SIZES = (16, 20, 24, 32, 40, 48, 64, 256)
+
+
+def window_icons(app, folder: Path):
+    """Losse maten voor titelbalk, taakbalk en systeemvak (WindowIcon.kt kiest de passende maat)."""
+    folder.mkdir(parents=True, exist_ok=True)
+    for size in WINDOW_SIZES:
+        render(app, size).save(folder / f"icon_{size}.png")
+
+
 def build_auth(root: Path, app):
     drawable = root / "app" / "src" / "main" / "res" / "drawable"
     (drawable / "ic_launcher_foreground.xml").write_text(android_vector(app, "NVict Auth"), encoding="utf-8")
@@ -378,6 +388,7 @@ def build_auth(root: Path, app):
     render(app, 256).save(root / "desktop" / "src" / "main" / "resources" / "icon.png")
     render(app, 1024).save(root / "distribution" / "website" / "images" / "nvict_auth_logo.png")
     store_assets(app, root / "msix" / "Assets", (16, 24, 32, 48, 256))
+    window_icons(app, root / "desktop" / "src" / "main" / "resources" / "icons")
 
 
 def build_pass(root: Path, app):

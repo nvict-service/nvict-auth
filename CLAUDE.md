@@ -334,3 +334,4 @@ in NVict Auth scannen; Authy pas weghalen als alles getest is.
   `desktop/src/main/resources/icon.png`, `distribution/website/images/nvict_auth_logo.png` en `msix/Assets`.
   Tot en met 32 pixels dikkere lijnen. `nvict_logo.xml` (het logo van NVict op het vergrendelscherm) is niet gewijzigd.
   Niet op een toestel of pc bekeken.
+- Titelbalk, taakbalk en systeemvak (17-12-2026): `WindowIcon` kiest de afbeelding die voor die maat getekend is (`desktop/src/main/resources/icons/icon_<maat>.png`, gemaakt door `tools/make_icon.py` › `window_icons`), in plaats van één grote afbeelding te verkleinen (was wazig, gemeld door Neil). Het ontwerp is niet gewijzigd. Niet op een pc bekeken.

@@ -76,6 +76,7 @@ fun main(args: Array<String>) {
     val logo = runCatching {
         AuthModel::class.java.getResourceAsStream("/icon.png")?.use { BitmapPainter(ImageIO.read(it).toComposeImageBitmap()) }
     }.getOrNull()
+    val windowIcon = WindowIcon.load()
 
     application {
         val state by model.state.collectAsState()
@@ -93,7 +94,7 @@ fun main(args: Array<String>) {
             onCloseRequest = ::exitApplication,
             state = windowState,
             title = "NVict Auth",
-            icon = logo,
+            icon = windowIcon ?: logo,
             onPreviewKeyEvent = {
                 activity[0] = System.currentTimeMillis()
                 false
