@@ -335,3 +335,19 @@ in NVict Auth scannen; Authy pas weghalen als alles getest is.
   Tot en met 32 pixels dikkere lijnen. `nvict_logo.xml` (het logo van NVict op het vergrendelscherm) is niet gewijzigd.
   Niet op een toestel of pc bekeken.
 - Titelbalk, taakbalk en systeemvak (17-12-2026): `WindowIcon` kiest de afbeelding die voor die maat getekend is (`desktop/src/main/resources/icons/icon_<maat>.png`, gemaakt door `tools/make_icon.py` › `window_icons`), in plaats van één grote afbeelding te verkleinen (was wazig, gemeld door Neil). Het ontwerp is niet gewijzigd. Niet op een pc bekeken.
+
+## Google Play (17-12-2026)
+
+- De app "NVict Auth" (`nl.nvict.auth`) is aangemaakt in de Play Console (gratis, standaardtaal Nederlands). Ingevuld:
+  Nederlandse en Engelse (en-US) naam en teksten uit `distribution/WINKELTEKSTEN.md`, pictogram, functieafbeelding
+  (met het ringpictogram), vijf schermafbeeldingen per taal, categorie Tools, contact software@nvict.nl /
+  https://nvict.nl, en alle verklaringen bij App-content (privacybeleid, geen advertenties, geen beperkte toegang,
+  classificatie "alle leeftijden", doelgroep 13 jaar en ouder, geen gegevensverzameling, geen advertentie-ID,
+  handelaarsstatus van toepassing). De vermelding staat als concept: bij de stap Review moet Neil nog kiezen bij
+  "Verklaring over AI-items" en opslaan.
+- Google eist voor telefoonschermafbeeldingen de verhouding 9:16; daarom tekent `ScreenshotTest` op 432x768 dp bij
+  400 dpi (1080x1920). De functieafbeelding is alleen Nederlands.
+- Nog niet: de eerste AAB (`android-v1.0.24` of nieuwer, doelversie API 36) in Testen > Interne test (zet Neil er
+  zelf in; het bestand is te groot om vanuit een sessie te uploaden), landen kiezen en de aanvraag voor productie.
+  De workflow heeft nog geen stap die de AAB zelf naar Play stuurt (NVict Pass en NVict Reader hebben die wel).
+
