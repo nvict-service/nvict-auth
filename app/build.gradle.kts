@@ -10,13 +10,13 @@ val keystorePath: String? = System.getenv("KEYSTORE_PATH")
 
 android {
     namespace = "nl.nvict.auth"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "nl.nvict.auth"
         // Android 11: nodig voor een sleutel die alleen met de vingerafdruk te gebruiken is
         minSdk = 30
-        targetSdk = 35
+        targetSdk = 36
         versionCode = buildNumber
         versionName = "1.0.$buildNumber"
     }

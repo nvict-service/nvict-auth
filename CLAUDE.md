@@ -27,7 +27,7 @@ synchroniseren via de eigen NAS (alleen thuisnetwerk/VPN). Android-app en Window
 
 ## Techniek
 
-- Kotlin 2.1.0, AGP 8.7.3, JDK 17, compileSdk 35, **minSdk 30** (sleutel die alleen met biometrie te gebruiken is).
+- Kotlin 2.1.0, AGP 8.9.1, JDK 17, compileSdk en targetSdk 36 (eis van Google Play voor nieuwe apps, 17-12-2026; niet op een toestel getest), **minSdk 30** (sleutel die alleen met biometrie te gebruiken is).
 - `:core` (puur Kotlin/JVM, bedoeld om straks ook door het Windows-programma gebruikt te worden):
   - `Totp.kt`: `Base32`, `Algorithm`, `Totp` (RFC 4226/6238).
   - `Vault.kt`: `Entry`, `Group`, `Vault` (opslaan, verwijderen als lege regel, groepen, zoeken, `addAll` zonder dubbelen,
