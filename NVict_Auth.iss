@@ -1,9 +1,9 @@
 ; NVict Auth Installer Script (Inno Setup 6)
 ; Wordt aangeroepen door _nvict_build/release.py met /DVERSION=...
-; Handmatig compileren kan ook: ISCC NVict_Auth.iss /DVERSION=1.1.0
+; Handmatig compileren kan ook: ISCC NVict_Auth.iss /DVERSION=1.1.1
 
 #ifndef VERSION
-  #define VERSION "1.1.0"
+  #define VERSION "1.1.1"
 #endif
 
 #define MyAppName "NVict Auth"

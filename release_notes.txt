@@ -1,4 +1,8 @@
-Wat is er nieuw in NVict Auth 1.1.0:
+Wat is er nieuw in NVict Auth 1.1.1:
+
+- Nieuw pictogram voor het programma, de snelkoppelingen en de taakbalk
+
+Eerder in versie 1.1.0:
 
 - Synchroniseren via een map die u zelf kiest (OneDrive, Google Drive, Synology Drive)
 - Nederlands en Engels: het programma volgt de taal van Windows

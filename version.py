@@ -2,4 +2,4 @@
 
 De Android-app heeft een eigen nummer: 1.0.<buildnummer van GitHub>.
 """
-APP_VERSION = "1.1.0"
+APP_VERSION = "1.1.1"
